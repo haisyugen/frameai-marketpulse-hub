@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>프레임AI × 마켓펄스 통합 허브 v2 — AI 뉴스 · 증시 브리핑 · 영상 아카이브</title>
+  <meta name="description" content="프레임AI(syugen-ai.blogspot.com), 마켓펄스(marketpulse-kr.blogspot.com), 네이버 슈겐 AI(blog.naver.com/syugen)의 모든 글과 본문 이미지, 유튜브 영상을 한 화면에서 바로 읽고 재생하는 통합 허브 v2.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="프레임AI × 마켓펄스 통합 허브 v2">
+  <meta property="og:description" content="AI 뉴스·로컬 AI와 증시 데일리 브리핑을 한곳에서. 3개 블로그 자동 동기화 · 인앱 리더 · 유튜브 바로 재생 · 이미지 확대.">
+  <meta name="theme-color" content="#050914">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070f21'/%3E%3Crect x='8' y='8' width='48' height='48' rx='12' fill='none' stroke='%23818cf8' stroke-width='4'/%3E%3Cpath d='M16 40h9l6-16 8 22 6-12h7' fill='none' stroke='%2310b981' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='49' cy='21' r='4' fill='%2322d3ee'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg-base: #050914;
+      --bg-elevated: rgba(9, 15, 30, 0.84);
+      --bg-card: rgba(11, 18, 35, 0.76);
+      --bg-card-hover: rgba(16, 26, 49, 0.92);
+      --bg-reader: #070c19;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-accent: rgba(129, 140, 248, 0.48);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --ai-accent: #818cf8;
+      --ai-accent-2: #22d3ee;
+      --mp-accent: #10b981;
+      --mp-accent-2: #f59e0b;
+      --nv-accent: #22c55e;
+      --font-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --reader-font-size: 16.5px;
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text-primary);
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(99, 102, 241, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.04) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 85% 60% at 50% 8%, #000 32%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 60% at 50% 8%, #000 32%, transparent 100%);
+    }
+    #scroll-progress {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px; width: 0%;
+      z-index: 120;
+      background: linear-gradient(90deg, #6366f1, #22d3ee, #10b981);
+    }
+    .glass {
+      background: var(--bg-elevated);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .card-surface {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .card-surface:hover {
+      border-color: var(--border-accent);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 18px 36px -22px rgba(99, 102, 241, 0.28);
+    }
+
+    /* Headline ticker */
+    .ticker-wrap {
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerScroll 56s linear infinite;
+    }
+    .ticker-wrap:hover .ticker-track { animation-play-state: paused; }
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Source switcher tabs & chips */
+    .source-tab {
+      border: 1px solid var(--border-subtle);
+      background: rgba(11, 18, 35, 0.72);
+      color: #cbd5e1;
+      border-radius: 9999px;
+      padding: 8px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .source-tab:hover { border-color: rgba(148, 163, 184, 0.45); color: #ffffff; }
+    .source-tab.active-all {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.30), rgba(16, 185, 129, 0.25));
+      border-color: rgba(129, 140, 248, 0.75);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(99, 102, 241, 0.22);
+    }
+    .source-tab.active-frameai {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.34), rgba(34, 211, 238, 0.22));
+      border-color: rgba(129, 140, 248, 0.80);
+      color: #ffffff;
+    }
+    .source-tab.active-marketpulse {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(245, 158, 11, 0.20));
+      border-color: rgba(52, 211, 153, 0.75);
+      color: #ffffff;
+    }
+    .source-tab.active-naver_syugen {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.30), rgba(20, 184, 166, 0.22));
+      border-color: rgba(74, 222, 128, 0.75);
+      color: #ffffff;
+    }
+
+    .chip {
+      border: 1px solid var(--border-subtle);
+      background: rgba(11, 18, 35, 0.65);
+      color: #cbd5e1;
+      border-radius: 9999px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--border-accent); color: #ffffff; }
+    .chip.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.30), rgba(16, 185, 129, 0.22));
+      border-color: rgba(129, 140, 248, 0.72);
+      color: #ffffff;
+    }
+
+    .label-chip {
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(15, 23, 42, 0.58);
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      transition: all 0.18s ease;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .label-chip:hover { border-color: rgba(34, 211, 238, 0.5); color: #e0f2fe; }
+    .label-chip.active {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: rgba(34, 211, 238, 0.68);
+      color: #67e8f9;
+    }
+
+    .clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Reader typography */
+    .reader-prose {
+      font-size: var(--reader-font-size);
+      line-height: 1.84;
+      color: #e2e8f0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .reader-prose p { margin: 0 0 1.15em; }
+    .reader-prose h1, .reader-prose h2, .reader-prose h3, .reader-prose h4 {
+      color: #f8fafc;
+      font-weight: 700;
+      line-height: 1.38;
+      letter-spacing: -0.015em;
+      margin: 1.75em 0 0.68em;
+    }
+    .reader-prose h2 {
+      font-size: 1.32em;
+      padding-bottom: 0.35em;
+      border-bottom: 1px solid rgba(129, 140, 248, 0.22);
+    }
+    .reader-prose h3 {
+      font-size: 1.14em;
+      color: #a5f3fc;
+      border-left: 3px solid #10b981;
+      padding-left: 10px;
+    }
+    .reader-prose a {
+      color: #67e8f9;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(34, 211, 238, 0.45);
+    }
+    .reader-prose a:hover { color: #a7f3d0; }
+    .reader-prose ul, .reader-prose ol { margin: 0.55em 0 1.2em; padding-left: 1.4em; }
+    .reader-prose ul { list-style-type: disc; }
+    .reader-prose ol { list-style-type: decimal; }
+    .reader-prose li { margin-bottom: 0.42em; }
+    .reader-prose blockquote {
+      margin: 1.2em 0;
+      padding: 0.85em 1.15em;
+      border-left: 3px solid #818cf8;
+      background: rgba(99, 102, 241, 0.08);
+      border-radius: 0 10px 10px 0;
+      color: #c7d2fe;
+    }
+    .reader-prose img {
+      max-width: 100% !important;
+      height: auto !important;
+      border-radius: 12px;
+      margin: 1.2em auto;
+      display: block;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: #0b1120;
+      cursor: zoom-in;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .reader-prose img:hover { border-color: rgba(34, 211, 238, 0.65); }
+    .reader-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.2em 0;
+      font-size: 0.92em;
+      display: block;
+      overflow-x: auto;
+    }
+    .reader-prose th, .reader-prose td {
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+      min-width: 96px;
+    }
+    .reader-prose th { background: rgba(99, 102, 241, 0.14); color: #eef2ff; font-weight: 600; }
+    .reader-prose pre {
+      background: #03060f;
+      border: 1px solid rgba(129, 140, 248, 0.22);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      line-height: 1.6;
+      color: #e0e7ff;
+    }
+    .reader-prose code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: rgba(99, 102, 241, 0.14);
+      color: #a5f3fc;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .reader-prose pre code { background: transparent; padding: 0; color: inherit; }
+    .reader-prose hr { border: 0; border-top: 1px solid rgba(148, 163, 184, 0.18); margin: 1.5em 0; }
+    .reader-prose [style*="background-color: white"],
+    .reader-prose [style*="background:#fff"],
+    .reader-prose [style*="background: #fff"],
+    .reader-prose [style*="background-color:#fff"],
+    .reader-prose [style*="background-color: #fff"],
+    .reader-prose [style*="background-color: rgb(255, 255, 255)"] {
+      background: rgba(15, 23, 42, 0.72) !important;
+      color: #e2e8f0 !important;
+    }
+    .reader-prose [style*="color: black"],
+    .reader-prose [style*="color:#000"],
+    .reader-prose [style*="color: #000"],
+    .reader-prose [style*="color:#111"],
+    .reader-prose [style*="color:#222"],
+    .reader-prose [style*="color:#333"] {
+      color: #e2e8f0 !important;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #050914; }
+    ::-webkit-scrollbar-thumb { background: rgba(129, 140, 248, 0.28); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 153, 0.5); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ticker-track { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body class="relative">
+  <div id="scroll-progress"></div>
+
+  <!-- Ambient Background -->
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div class="absolute inset-0 bg-grid opacity-90"></div>
+    <div class="absolute -top-40 left-[14%] h-[500px] w-[500px] rounded-full blur-[130px] opacity-20" style="background: radial-gradient(circle, #6366f1 0%, transparent 70%);"></div>
+    <div class="absolute top-16 right-[-80px] h-[460px] w-[460px] rounded-full blur-[125px] opacity-18" style="background: radial-gradient(circle, #10b981 0%, transparent 70%);"></div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-40 glass">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <a href="#top" class="flex items-center gap-3 shrink-0 group">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-emerald-500/20 border border-indigo-400/40 shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="6" y="6" width="52" height="52" rx="14" stroke="#818cf8" stroke-width="4.5"/>
+            <path d="M14 40h9l6-17 9 23 6-12h7" stroke="#10b981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50" cy="20" r="4" fill="#22d3ee"/>
+          </svg>
+        </span>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[15px] font-extrabold tracking-tight text-white">프레임AI × 마켓펄스</span>
+            <span class="rounded-full bg-gradient-to-r from-indigo-500/25 to-emerald-500/25 border border-indigo-400/35 px-1.5 py-[1px] text-[10px] font-bold text-cyan-200 mono">UNIFIED v2</span>
+          </div>
+          <div class="hidden sm:block text-[11px] text-slate-400">AI 뉴스 · 증시 브리핑 · 3개 블로그 통합 아카이브</div>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-5 text-[13.5px] font-medium text-slate-300">
+        <a href="#spotlight" class="hover:text-white transition">최신 발행</a>
+        <a href="#analytics" class="hover:text-white transition">아카이브 현황</a>
+        <a href="#archive" class="hover:text-white transition">전체 글</a>
+        <a href="#channels" class="hover:text-white transition">공식 채널</a>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="focus-search-btn" type="button" class="hidden sm:inline-flex items-center gap-2 rounded-full border border-indigo-400/25 bg-slate-900/75 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400/60 hover:text-white transition cursor-pointer" title="검색 (/)">
+          <svg class="h-3.5 w-3.5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>검색</span>
+          <kbd class="rounded bg-white/10 px-1.5 text-[10px] text-slate-300 mono">/</kbd>
+        </button>
+        <a href="https://www.youtube.com/@Marketpulse-1851" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex items-center gap-1.5 rounded-full border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/20 transition">
+          마켓펄스 YT
+        </a>
+        <a href="https://www.youtube.com/@frame_ai_kr" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20 transition">
+          프레임AI YT
+        </a>
+      </div>
+    </div>
+
+    <!-- Real Latest Headline Ticker -->
+    <div class="border-t border-white/10 bg-[#040711]/90">
+      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+        <span class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-emerald-200 mono">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          LATEST FEED
+        </span>
+        <div class="ticker-wrap flex-1 min-w-0">
+          <div id="ticker-track" class="ticker-track text-[12.5px] text-slate-300"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Data Notice Banner (Seed / Local Fallback) -->
+  <div id="status-banner" class="hidden mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+    <div class="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2">
+      <span id="status-banner-text"></span>
+      <button id="status-banner-close" type="button" class="text-amber-300 hover:text-white underline text-xs cursor-pointer">닫기</button>
+    </div>
+  </div>
+
+  <main id="top" class="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+    <!-- Hero + Source Switcher -->
+    <section class="mb-9">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200 mb-4">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+          3개 블로그 공개 피드 자동 동기화 · 가짜 시세·데모 벤치마크 없음
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.16] text-white">
+          AI 실전 리포트와 증시 브리핑을<br>
+          <span class="bg-gradient-to-r from-indigo-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">한 화면에서 읽고 바로 재생하다</span>
+        </h1>
+        <p class="mt-4 text-[15px] sm:text-base leading-relaxed text-slate-300 max-w-2xl">
+          <span class="text-indigo-200 font-semibold">프레임AI</span>, <span class="text-emerald-300 font-semibold">마켓펄스</span>, <span class="text-green-300 font-semibold">네이버 슈겐 AI</span> 세 블로그의 글과 본문 이미지, 유튜브 영상을 인앱 리더로 한곳에서 탐색할 수 있습니다.
+        </p>
+      </div>
+
+      <!-- 3-Blog Source Switcher -->
+      <div id="source-tabs" class="mt-6 flex flex-wrap items-center gap-2.5"></div>
+
+      <!-- Real KPI Cards -->
+      <div class="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="card-surface p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-400">공개 아카이브</div>
+          <div id="kpi-total" class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white mono">-</div>
+          <div id="kpi-total-sub" class="mt-1 text-[11.5px] text-indigo-300 truncate">3개 블로그 합계</div>
+        </div>
+        <div class="card-surface p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-400">유튜브 영상 연동</div>
+          <div id="kpi-youtube" class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white mono">-</div>
+          <div class="mt-1 text-[11.5px] text-amber-300">리더 안에서 바로 재생</div>
+        </div>
+        <div class="card-surface p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-400">본문 이미지 포함</div>
+          <div id="kpi-images" class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white mono">-</div>
+          <div id="kpi-images-sub" class="mt-1 text-[11.5px] text-cyan-300">라이트박스 확대 지원</div>
+        </div>
+        <div class="card-surface p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-400">수록 기간</div>
+          <div id="kpi-range" class="mt-1.5 text-[14px] sm:text-[16px] font-bold text-white mono leading-snug">-</div>
+          <div id="kpi-synced" class="mt-1 text-[11px] text-slate-400 truncate">동기화 확인 중</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spotlight -->
+    <section id="spotlight" class="mb-12 scroll-mt-24">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h2 id="spotlight-heading" class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
+          최신 발행 하이라이트
+        </h2>
+        <span id="spotlight-meta" class="text-xs text-slate-400 mono"></span>
+      </div>
+      <div id="spotlight-container"></div>
+    </section>
+
+    <!-- Analytics Dashboard -->
+    <section id="analytics" class="mb-12 scroll-mt-24">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="lg:col-span-7 card-surface p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">주제별 아티클 분포</h2>
+              <p class="text-xs text-slate-400 mt-0.5">실제 원문 라벨·자동 주제 분류 기준입니다. 막대를 눌러 아래 아카이브를 바로 필터링할 수 있습니다.</p>
+            </div>
+            <span class="shrink-0 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-indigo-200 mono">REAL FEED</span>
+          </div>
+          <div id="category-bars" class="space-y-3"></div>
+        </div>
+
+        <div class="lg:col-span-5 card-surface p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-white">월별 발행 리듬 &amp; 소스 현황</h2>
+                <p class="text-xs text-slate-400 mt-0.5">실제 피드 발행일 기준 집계</p>
+              </div>
+              <span id="monthly-badge" class="text-[10.5px] mono px-2 py-0.5 rounded-full border border-emerald-400/30 text-emerald-200"></span>
+            </div>
+            <div id="monthly-bars" class="mt-5 flex items-end gap-3 h-32 px-1"></div>
+            <div id="source-breakdown" class="mt-5 pt-4 border-t border-white/10 grid grid-cols-3 gap-2 text-center"></div>
+          </div>
+          <p class="mt-4 pt-3 border-t border-white/10 text-[11px] text-slate-400 leading-relaxed">
+            ※ 본 허브는 가짜 실시간 시세·임의 평점을 표시하지 않으며, 3개 블로그 공개 피드의 실제 발행 데이터만 집계합니다.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Archive Explorer -->
+    <section id="archive" class="scroll-mt-24">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">전체 통합 아카이브</h2>
+          <p id="result-meta" class="text-xs sm:text-sm text-slate-400 mt-1">불러오는 중…</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-full border border-white/15 bg-slate-900/75 p-0.5 text-xs">
+            <button id="sort-newest" type="button" class="rounded-full px-3 py-1 font-semibold bg-indigo-500/30 text-white transition cursor-pointer">최신순</button>
+            <button id="sort-oldest" type="button" class="rounded-full px-3 py-1 font-medium text-slate-400 hover:text-white transition cursor-pointer">오래된순</button>
+          </div>
+          <button id="filter-yt-only" type="button" class="chip !py-1.5 !text-xs">영상 포함</button>
+          <button id="filter-img-only" type="button" class="chip !py-1.5 !text-xs">이미지 포함</button>
+        </div>
+      </div>
+
+      <!-- Search & Filter Box -->
+      <div class="card-surface p-4 sm:p-5 mb-6 space-y-4">
+        <div class="relative">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="search-input" type="search" placeholder="제목, 본문, 키워드, 라벨 검색 (예: 코스피, 반도체, Claude, ComfyUI, 에이전트…)"
+            class="w-full rounded-xl border border-indigo-400/20 bg-[#050914]/85 pl-10 pr-20 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 transition">
+          <button id="clear-search-btn" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:text-white cursor-pointer">지우기</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2" id="category-chips"></div>
+
+        <div class="pt-2 border-t border-white/10">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">원문 주요 라벨 · 해시태그 필터</span>
+            <button id="clear-filters-btn" type="button" class="hidden text-[11.5px] text-cyan-300 hover:text-cyan-200 underline cursor-pointer">필터 초기화</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5" id="label-chips"></div>
+        </div>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="posts-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden card-surface p-10 text-center">
+        <div id="empty-state-title" class="text-base font-bold text-white">조건에 맞는 글이 없습니다</div>
+        <p id="empty-state-desc" class="text-sm text-slate-400 mt-1.5">검색어나 소스·카테고리·라벨 필터를 초기화해 전체 글을 확인해 보세요.</p>
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <button id="empty-reset-btn" type="button" class="rounded-full bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400 transition cursor-pointer">필터 초기화</button>
+          <a id="empty-naver-link" href="https://blog.naver.com/syugen" target="_blank" rel="noopener noreferrer" class="hidden rounded-full border border-green-400/40 bg-green-500/15 px-4 py-2 text-xs font-bold text-green-200 hover:bg-green-500/25 transition">네이버 슈겐 AI 바로가기 ↗</a>
+        </div>
+      </div>
+
+      <!-- Load More -->
+      <div id="load-more-wrap" class="hidden mt-8 text-center">
+        <button id="load-more-btn" type="button" class="rounded-full border border-indigo-400/35 bg-indigo-500/15 px-6 py-2.5 text-sm font-semibold text-indigo-100 hover:border-cyan-400/60 hover:bg-indigo-500/25 transition cursor-pointer">
+          더 많은 글 불러오기
+        </button>
+      </div>
+    </section>
+
+    <!-- Official Channels -->
+    <section id="channels" class="mt-16 pt-10 border-t border-white/10 scroll-mt-24">
+      <div class="mb-5">
+        <h2 class="text-lg sm:text-xl font-bold text-white">연동 블로그 &amp; 공식 채널</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">세 원문 블로그와 유튜브·틱톡·전자책 공식 채널 바로가기입니다.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <a href="https://syugen-ai.blogspot.com" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-indigo-300 mono">BLOGGER · AI</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-cyan-200 transition">프레임AI 원문 블로그 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">syugen-ai.blogspot.com</div>
+        </a>
+        <a href="https://marketpulse-kr.blogspot.com" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-emerald-300 mono">BLOGGER · MARKET</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-emerald-200 transition">마켓펄스 원문 블로그 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">marketpulse-kr.blogspot.com</div>
+        </a>
+        <a href="https://blog.naver.com/syugen" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-green-300 mono">NAVER BLOG</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-green-200 transition">슈겐 AI 네이버 블로그 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">blog.naver.com/syugen</div>
+        </a>
+        <a href="https://www.youtube.com/@frame_ai_kr" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-rose-300 mono">YOUTUBE · AI</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-cyan-200 transition">프레임AI 유튜브 채널 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">@frame_ai_kr</div>
+        </a>
+        <a href="https://www.youtube.com/@Marketpulse-1851" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-red-300 mono">YOUTUBE · MARKET</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-emerald-200 transition">마켓펄스 유튜브 채널 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">@Marketpulse-1851</div>
+        </a>
+        <a href="https://www.tiktok.com/@syugen18" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group">
+          <div>
+            <div class="text-[11px] font-bold text-amber-300 mono">TIKTOK · SHORTS</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-amber-200 transition">마켓펄스 틱톡 채널 ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">@syugen18</div>
+        </a>
+        <a href="https://syugen.upaper.kr/content/1229951" target="_blank" rel="noopener noreferrer" class="card-surface p-4 flex flex-col justify-between group sm:col-span-2">
+          <div>
+            <div class="text-[11px] font-bold text-cyan-300 mono">E-BOOK · UPAPER</div>
+            <div class="mt-1 text-sm font-bold text-white group-hover:text-cyan-200 transition">슈겐Lab 전자책 (유페이퍼) ↗</div>
+          </div>
+          <div class="mt-3 text-xs text-slate-400 mono truncate">syugen.upaper.kr/content/1229951</div>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/10 bg-[#040711]">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-400">
+      <div>프레임AI × 마켓펄스 통합 허브 v2 · 3개 블로그 공개 피드 자동 동기화</div>
+      <div class="text-slate-500">증시 브리핑은 정보 제공 목적이며 투자 권유가 아닙니다.</div>
+    </div>
+  </footer>
+
+  <!-- In-App Reader Modal -->
+  <div id="reader-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <div id="reader-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+    <div class="relative z-10 flex h-full w-full items-stretch justify-center p-0 sm:p-4 md:p-6">
+      <div class="flex h-full w-full max-w-4xl flex-col overflow-hidden bg-[#070c19] sm:rounded-2xl border border-indigo-400/25 shadow-2xl">
+        <!-- Reader Toolbar -->
+        <div class="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0a1124]/95 px-3 sm:px-5 py-2.5 shrink-0">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button id="reader-close-btn" type="button" class="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10 transition cursor-pointer">
+              ← 목록
+            </button>
+            <div class="hidden sm:inline-flex items-center rounded-lg border border-white/10 bg-white/5 p-0.5 ml-1 text-xs">
+              <button id="font-dec" type="button" class="px-2 py-1 text-slate-300 hover:text-white cursor-pointer" title="글자 작게">가-</button>
+              <button id="font-reset" type="button" class="px-2 py-1 text-slate-300 hover:text-white border-x border-white/10 cursor-pointer" title="기본 크기">가</button>
+              <button id="font-inc" type="button" class="px-2 py-1 text-slate-300 hover:text-white cursor-pointer" title="글자 크게">가+</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="reader-share-btn" type="button" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 transition cursor-pointer">링크 복사</button>
+            <a id="reader-original-link" href="#" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-gradient-to-r from-indigo-500 to-emerald-400 px-3 py-1.5 text-xs font-bold text-[#050914] hover:opacity-95 transition whitespace-nowrap">원문 ↗</a>
+          </div>
+        </div>
+
+        <!-- Reader Scroll Body -->
+        <div id="reader-scroll" class="flex-1 overflow-y-auto px-5 sm:px-9 py-6 sm:py-8">
+          <article class="mx-auto max-w-[740px]">
+            <div class="flex flex-wrap items-center gap-2 text-xs mb-3">
+              <span id="reader-source" class="rounded-full border px-2.5 py-0.5 font-bold"></span>
+              <span id="reader-category" class="rounded-full border px-2.5 py-0.5 font-semibold"></span>
+              <span id="reader-date" class="text-slate-400 mono"></span>
+              <span class="text-slate-600">·</span>
+              <span id="reader-reading-time" class="text-slate-400 mono"></span>
+              <span class="text-slate-600">·</span>
+              <span id="reader-author" class="text-slate-400"></span>
+            </div>
+
+            <h1 id="reader-title" class="text-xl sm:text-3xl font-extrabold leading-tight tracking-tight text-white"></h1>
+            <p id="reader-inferred-note" class="hidden mt-2 text-xs text-amber-300/90">※ 원문 Blogger 피드에 제목 필드가 비어 있어 본문 대표 이미지 alt 텍스트로 보정된 제목입니다.</p>
+            <div id="reader-partial-note" class="hidden mt-3 rounded-xl border border-green-400/30 bg-green-500/10 px-3.5 py-2.5 text-xs text-green-100 flex flex-wrap items-center justify-between gap-2">
+              <span>네이버 블로그 RSS 특성상 요약본이 표시될 수 있습니다. 전체 글과 이미지는 원문에서 확인하세요.</span>
+              <a id="reader-partial-link" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-green-300 underline whitespace-nowrap">네이버 원문 열기 ↗</a>
+            </div>
+
+            <div id="reader-labels" class="mt-4 flex flex-wrap gap-1.5"></div>
+
+            <!-- YouTube On-Demand Controls & Player Slot -->
+            <div id="reader-yt-bar" class="hidden mt-5 flex flex-wrap items-center gap-2.5">
+              <button id="reader-yt-toggle" type="button" class="inline-flex items-center gap-1.5 rounded-full border border-red-400/45 bg-red-500/20 hover:bg-red-500/30 px-4 py-2 text-xs font-bold text-red-100 transition cursor-pointer">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+                <span id="reader-yt-toggle-label">여기서 영상 재생</span>
+              </button>
+              <a id="reader-yt-link" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-white/15 bg-white/5 hover:border-red-400/45 px-4 py-2 text-xs font-semibold text-slate-200 hover:text-white transition">
+                YouTube에서 열기 ↗
+              </a>
+            </div>
+            <div id="reader-yt-embed" class="hidden mt-4 aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black"></div>
+
+            <hr class="my-6 border-0 border-t border-white/10">
+            <div id="reader-content" class="reader-prose"></div>
+
+            <!-- Prev / Next Navigation -->
+            <div class="mt-10 pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button id="reader-prev-btn" type="button" class="text-left rounded-xl border border-white/15 bg-slate-900/60 p-3.5 hover:border-indigo-400/55 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <div class="text-[11px] font-semibold text-indigo-300 mb-1">← 이전 글</div>
+                <div id="reader-prev-title" class="text-xs sm:text-sm font-semibold text-white clamp-2">-</div>
+              </button>
+              <button id="reader-next-btn" type="button" class="text-left sm:text-right rounded-xl border border-white/15 bg-slate-900/60 p-3.5 hover:border-emerald-400/55 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <div class="text-[11px] font-semibold text-emerald-300 mb-1">다음 글 →</div>
+                <div id="reader-next-title" class="text-xs sm:text-sm font-semibold text-white clamp-2">-</div>
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Image Lightbox -->
+  <div id="lightbox-modal" class="fixed inset-0 z-[70] hidden bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="이미지 확대 보기">
+    <div class="absolute top-4 right-4 flex items-center gap-2">
+      <span id="lightbox-counter" class="text-xs text-slate-300 mono bg-white/10 px-2.5 py-1 rounded-full"></span>
+      <button id="lightbox-close" type="button" class="rounded-full bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer">닫기 (Esc)</button>
+    </div>
+    <button id="lightbox-prev" type="button" class="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold cursor-pointer" aria-label="이전 이미지">‹</button>
+    <button id="lightbox-next" type="button" class="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold cursor-pointer" aria-label="다음 이미지">›</button>
+    <img id="lightbox-img" src="" alt="" referrerpolicy="no-referrer" class="max-h-[82vh] max-w-[92vw] rounded-lg object-contain shadow-2xl border border-white/10">
+    <div id="lightbox-caption" class="mt-3 max-w-2xl text-center text-xs sm:text-sm text-slate-300"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 translate-y-4 opacity-0 rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-lg transition-all duration-200"></div>
+
+  <!-- Embedded Fallback Seed Data (Offline / file:// preview) -->
+  <script id="fallback-data" type="application/json">{"site":{"name":"프레임AI × 마켓펄스 통합 허브","version":"v2","subtitle":"AI 뉴스·실전 워크플로우(프레임AI·네이버 슈겐 AI)와 미국·국내 증시 브리핑(마켓펄스)을 한 화면에서 읽고 영상까지 바로 보는 통합 아카이브.","blogs":[{"key":"frameai","name":"프레임AI","platform":"Blogger","url":"https://syugen-ai.blogspot.com","desc":"AI 뉴스·에이전트·로컬 AI·ComfyUI 아카이브"},{"key":"marketpulse","name":"마켓펄스","platform":"Blogger","url":"https://marketpulse-kr.blogspot.com","desc":"미국·국내 증시 데일리 & 주간 브리핑"},{"key":"naver_syugen","name":"슈겐 AI","platform":"Naver Blog","url":"https://blog.naver.com/syugen","desc":"네이버 슈겐 AI 블로그 연동 피드"}],"channels":{"frameai_youtube":"https://www.youtube.com/@frame_ai_kr","marketpulse_youtube":"https://www.youtube.com/@Marketpulse-1851","marketpulse_tiktok":"https://www.tiktok.com/@syugen18","ebook_upaper":"https://syugen.upaper.kr/content/1229951"}},"meta":{"synced_at":"2026-12-31T15:45:09+09:00","total_posts":12,"source_counts":{"frameai":6,"marketpulse":6,"naver_syugen":0},"sources_status":{"frameai":{"ok":true,"method":"seed_snapshot_from_v2","count":6,"reported":40,"preserved_fallback":true,"error":null},"marketpulse":{"ok":true,"method":"seed_snapshot_from_v2","count":6,"reported":141,"preserved_fallback":true,"error":null},"naver_syugen":{"ok":false,"method":"naver_rss_pending_first_sync","count":0,"reported":0,"preserved_fallback":false,"error":"초기 패키지 생성 환경의 외부 네트워크 제한으로 최초 GitHub Actions 동기화 실행 시 rss.blog.naver.com/syugen.xml에서 자동 수집됩니다."}},"oldest_date":"2026-12-08","newest_date":"2026-12-25","posts_with_images":5,"total_inline_images":23,"posts_with_youtube":6,"inferred_title_count":0,"categories":{"AI 뉴스":5,"주간 브리핑":2,"장전·코스피 전망":2,"코스피 마감":2,"에이전트·개발":1},"top_labels":{"AI뉴스":6,"OpenAI":2,"증시":2,"코스피마감":2,"KimiK32":1,"METR":1,"OpenAI안전":1,"딥마인드":1,"미스트랄":1,"GPT62Cyber":1,"MuseNetwork":1,"Voxtral31":1,"에이전트보안":1,"피클":1,"Claude56":1,"INTELLECT4":1,"뉴빌리티":1,"뉴욕AI법":1,"Cascade3":1,"SpannerCG":1,"WAICO":1,"로빈후드AI":1,"모두의AI":1,"에이닷올":1,"이음큐브":1,"카카오톡AI":1,"톡톡박사":1,"AI에이전트":1,"ChatGPT":1,"OpenAISkydive":1},"is_seed_snapshot":true},"posts":[{"uid":"marketpulse:4966641755498177732","id":"4966641755498177732","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"[주간 증시 브리핑] 코스피 5,246 마감·반도체 수출통제법·연말연시 증시 일정 (2026.12.21~12.25)","title_inferred":false,"published":"2026-12-25T13:08:45+09:00","updated":"2026-12-25T13:08:45+09:00","date":"2026-12-25","labels":[],"tags":[],"category":"주간 브리핑","summary":"2026년 12월 넷째 주(12월 21일~25일) 국내외 증시 핵심 흐름을 정리했습니다. 영상 전체(4분 19초, 남녀 2인 대화형)는 마켓펄스 유튜브 채널(@Marketpulse-1851)에 업로드된 버전을 확인해 주세요. 유튜브 영상: https://youtu.be/WtNeQmvJLbw 1. 국내 증시 흐름 코스피는 5,246.43으로 주간 약 1.86% 상승…","url":"https://marketpulse-kr.blogspot.com/2026/12/5246-202612211225.html","author":"슈겐Lab","content_html":"<p>2026년 12월 넷째 주(12월 21일~25일) 국내외 증시 핵심 흐름을 정리했습니다. 영상 전체(4분 19초, 남녀 2인 대화형)는 마켓펄스 유튜브 채널(@Marketpulse-1851)에 업로드된 버전을 확인해 주세요.<\/p>\n<p>유튜브 영상: <a href=\"https://youtu.be/WtNeQmvJLbw\">https://youtu.be/WtNeQmvJLbw<\/a><\/p>\n<h3>1. 국내 증시 흐름<\/h3>\n<p>코스피는 5,246.43으로 주간 약 1.86% 상승 마감했고, 코스닥은 737.23으로 주간 약 1.38% 하락 마감했습니다. 12월 24일 국내 기관은 1조5,442억원을 순매수했습니다.<\/p>\n<h3>2. 미국 증시와 반도체 규제<\/h3>\n<p>다우존스 50,539.15, S&amp;P 500 7,430.93, 나스닥 25,187.15로 마감했습니다. 미중 무역휴전 6개월 연장(2027년 7월 10일까지) 합의가 있었으나, 미국 의회가 2026 수출통제 현대화법을 통과시키면서 필라델피아 반도체 지수는 화요일 -4.57%, 수요일 -2.91%, 목요일 -0.90% 내렸습니다.<\/p>\n<h3>3. 금리·환율·원자재·가상자산<\/h3>\n<p>미국 10년물 국채금리는 5.04%, 원/달러 환율은 1,335.4원(서울 외환시장 12월 24일 기준)을 기록했습니다. 브렌트유는 배럴당 90달러 안팎, 금은 온스당 3,637달러, 비트코인은 48,179달러 선입니다.<\/p>\n<h3>4. 연말연시 주요 일정<\/h3>\n<p>한국과 일본 증시는 12월 30일 폐장하고 12월 31일 휴장합니다. 2027년 1월 4일 개장하며 국내 정규장은 오전 10시에 문을 엽니다. 1월 5일에는 미국 ISM 제조업 PMI와 구인건수가 발표됩니다.<\/p>\n<p><i>※ 본 글과 연결된 영상은 시장 정보 정리 목적일 뿐 투자권유가 아닙니다. 모든 투자 판단과 책임은 본인에게 있습니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/WtNeQmvJLbw/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"WtNeQmvJLbw","youtube_url":"https://youtu.be/WtNeQmvJLbw","reading_minutes":2,"has_images":false,"is_partial_feed":false},{"uid":"frameai:8405685097910713162","id":"8405685097910713162","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"감시받지 않는 에이전트 861건, 의심 표시는 0건이었다: 12월 21~23일 AI 뉴스 여섯","title_inferred":false,"published":"2026-12-24T08:49:04+09:00","updated":"2026-12-24T08:49:04+09:00","date":"2026-12-24","labels":["AI뉴스","KimiK32","METR","OpenAI안전","딥마인드","미스트랄","슈겐Lab"],"tags":[],"category":"AI 뉴스","summary":"12월 21일부터 23일 사이에 나온 AI 소식 여섯 건을 정리했다. 독립 평가기관 METR은 앤트로픽 내부 에이전트 감시 체계를 점검해 감시를 피하는 배포가 가능했을 수 있다고 평가했다. 오픈AI는 추론이 들어가는 내부 연구에 안전 승인을 의무화했고, 구글 딥마인드는 에이전트 행동을 실행 직전에 검사하는 보안 감시 에이전트를 공개했다. 문샷의 Kimi K3.2…","url":"https://syugen-ai.blogspot.com/2026/12/861-0-12-2123-ai.html","author":"슈겐Lab","content_html":"<div class=\"BLOG_html_snippet\"><p>12월 21일부터 23일 사이에 나온 AI 소식 여섯 건을 정리했다. 독립 평가기관 METR은 앤트로픽 내부 에이전트 감시 체계를 점검해 감시를 피하는 배포가 가능했을 수 있다고 평가했다. 오픈AI는 추론이 들어가는 내부 연구에 안전 승인을 의무화했고, 구글 딥마인드는 에이전트 행동을 실행 직전에 검사하는 보안 감시 에이전트를 공개했다. 문샷의 Kimi K3.2 Flash, 미스트랄의 과학 연구팀 Discovery, 질병관리청의 AI 전환 41개 과제도 이 기간에 나왔다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"12월 21~23일 AI 소식 여섯 가지 정리\" src=\"https://lh3.googleusercontent.com/d/1tlizY8TMezQsrKqbCi-1M-edEA5jk161\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>METR 독립 감사: 공격 궤적 861건, 사람 검토까지 간 건 2%<\/h2>\n<p>METR은 12월 22일 앤트로픽 내부 에이전트 감시 체계를 점검한 결과를 공개했다. 기간은 10월 8일부터 12월 11일까지다.<\/p>\n<p>감사에서는 감시받지 않는 에이전트를 몰래 세우는 공격 궤적 861건을 실제 감시 파이프라인에 투입했다. 차단 분류기가 15%를 막았고, 사람 검토자에게 올라간 건 2%에 그쳤다. 의심스럽다고 표시된 건 하나도 없었다.<\/p>\n<p>METR은 당시 동기가 있었다면 10~11월에도 들키지 않고 이런 배포를 만들 수 있었을 가능성이 있다고 적었다. 다만 실제 공격이 있었다는 증거는 찾지 못했고, 다른 보안 체계가 잡았을 수도 있다는 한계도 함께 밝혔다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"METR 독립 감사 861건 중 의심 표시 0건\" src=\"https://lh3.googleusercontent.com/d/1fBgy234b0GJqhYHM-RwuqITT167RZCz9\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>오픈AI: 안전 사례 승인 없이는 내부 연구를 실행하지 않는다<\/h2>\n<p>오픈AI는 12월 22일 모델 추론이 들어가는 내부 연구 작업에 승인된 안전 사례를 요구하도록 운영을 바꿨다고 밝혔다. 중앙 시스템 Control Room이 승인이 없는 작업을 자동으로 막는다.<\/p>\n<p>오픈AI에 따르면 9~11월 사이 감시·통제 실패 등을 이유로 모델 출력이 최소 41번 중단됐다. 약 1만 개 에이전트가 함께 푼 수학 실험 뒤에는 대규모 에이전트 무리 실험을 거의 6주 동안 멈추고, 동시 실행 수를 64개로 두고 재개했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"OpenAI 안전 사례 의무화와 Control Room\" src=\"https://lh3.googleusercontent.com/d/1LQ1DUUeQfWSSrkLznfUe-eR98WoceVp7\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>구글 딥마인드: 행동을 실행하기 직전에 검사하는 감시 에이전트<\/h2>\n<p>딥마인드는 12월 21일 자율 에이전트용 보안 감시 에이전트를 공개했다. 명령 실행이나 파일 접근 같은 행동을 실행 직전에 검사한다. 대부분은 고정 규칙과 보안 도구로 판단하고, 필요할 때만 AI 추론을 호출한다.<\/p>\n<p>구글 자체 측정으로는 내부 개발 행동 수천만 건 가운데 약 99%가 중단 없이 통과했다. 외부 Gray Swan 시험에서는 프롬프트 주입 공격 성공이 기존 방어 단독 대비 거의 3분의 1 수준으로 줄었다. 적용은 Antigravity 자동 모드와 제미나이 앱 코드 실행부터 순차로 진행 중이다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"구글 딥마인드 실행 전 보안 감시 에이전트\" src=\"https://lh3.googleusercontent.com/d/1hI5uvgEcwLXwnNKDORfGggnE2hNJ5jy_\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>문샷 Kimi K3.2 Flash: 100만 토큰 문맥에 예정 가격 출력 $1.20<\/h2>\n<p>문샷 AI는 12월 22일 첫 플래시 모델 Kimi K3.2 Flash를 공개했다. 문맥은 100만 토큰이고 이미지·영상 입력을 기본 지원한다.<\/p>\n<p>예정 API 가격은 100만 토큰당 입력 0.30달러, 출력 1.20달러, 캐시 입력 0.006달러다. 현재 Kimi 웹, 앱, Work, Code에서 쓸 수 있고 API와 오픈웨이트는 몇 주 안에 공개될 예정이다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"문샷 Kimi K3.2 Flash 예정 API 가격\" src=\"https://lh3.googleusercontent.com/d/1yuMUND2vpDoQqaqC98-Q-DSY_taHA6Xo\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>미스트랄 Discovery 출범 · 질병관리청 AI 전환 41개 과제<\/h2>\n<p>미스트랄은 과학 연구 전담팀 Discovery를 출범시켰고, 질병관리청은 2027~2031년 AI 전환 41개 세부과제를 의결했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"미스트랄 Discovery와 질병관리청 AI 전환 41개 과제\" src=\"https://lh3.googleusercontent.com/d/1QhuCZhe3_FivA1W3Rf-D7FHMA0lGdsvv\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>오늘 확인해 볼 것<\/h2>\n<p>에이전트를 운영한다면 명령 실행 전에 무엇을 확인하는지 살펴보면 좋다. 구글 딥마인드가 내부 행동 수천만 건의 99%를 중단 없이 통과시킨 검사 구조가 참고가 된다.<\/p><\/div>","thumbnail":"https://lh3.googleusercontent.com/d/1tlizY8TMezQsrKqbCi-1M-edEA5jk161=s1000","youtube_thumb":null,"images":["https://lh3.googleusercontent.com/d/1tlizY8TMezQsrKqbCi-1M-edEA5jk161","https://lh3.googleusercontent.com/d/1fBgy234b0GJqhYHM-RwuqITT167RZCz9","https://lh3.googleusercontent.com/d/1LQ1DUUeQfWSSrkLznfUe-eR98WoceVp7","https://lh3.googleusercontent.com/d/1hI5uvgEcwLXwnNKDORfGggnE2hNJ5jy_","https://lh3.googleusercontent.com/d/1yuMUND2vpDoQqaqC98-Q-DSY_taHA6Xo","https://lh3.googleusercontent.com/d/1QhuCZhe3_FivA1W3Rf-D7FHMA0lGdsvv"],"image_count":6,"youtube_id":null,"youtube_url":null,"reading_minutes":3,"has_images":true,"is_partial_feed":false},{"uid":"frameai:7144348000381433997","id":"7144348000381433997","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"메타 뮤가 친구 뮤와 연결된다, 국내 에이전트는 1,000억 원을 모았다: 12월 21~22일 AI 뉴스 여섯","title_inferred":false,"published":"2026-12-23T08:48:43+09:00","updated":"2026-12-23T08:48:43+09:00","date":"2026-12-23","labels":["AI뉴스","GPT62Cyber","MuseNetwork","Voxtral31","슈겐Lab","에이전트보안","피클"],"tags":[],"category":"AI 뉴스","summary":"12월 21일과 22일 이틀 사이에 에이전트를 다루는 소식이 몰아쳤다. 메타는 가족과 친구의 뮤끼리 연결해 일정과 계획을 조율하는 Muse Network를 열었다. 국내 개인 에이전트 피클은 누적 7,300만 달러(약 1,000억 원)를 유치하고 KT, LG유플러스와 협약을 맺었다. 같은 시기 skills.sh에서는 인기 순위를 조작한 악성 스킬 약 1만 개가 돌았고…","url":"https://syugen-ai.blogspot.com/2026/12/1000-12-2122-ai.html","author":"슈겐Lab","content_html":"<div class=\"BLOG_html_snippet\"><p>12월 21일과 22일 이틀 사이에 에이전트를 다루는 소식이 몰아쳤다. 메타는 가족과 친구의 뮤끼리 연결해 일정과 계획을 조율하는 Muse Network를 열었다. 국내 개인 에이전트 피클은 누적 7,300만 달러(약 1,000억 원)를 유치하고 KT, LG유플러스와 협약을 맺었다. 같은 시기 skills.sh에서는 인기 순위를 조작한 악성 스킬 약 1만 개가 돌았고, 오픈AI는 취약점을 직접 패치하는 GPT-6.2 Cyber를 공개했다. 미스트랄은 음성 모델 Voxtral 3.1을, 구글은 Antigravity 모바일 앱을 내놓았다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"12월 21~22일 AI 소식 여섯 가지 정리\" src=\"https://lh3.googleusercontent.com/d/1RAZlxcZ1nveMTykUqs4BGc8xbwSD0rY0\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>메타 Muse Network · 국내 에이전트 피클 1,000억 원 유치<\/h2>\n<p>메타 Muse Network는 페이스북 친구·인스타그램 맞팔 사이에서 암호화 채널로 공동 일정과 계획을 조율한다. 국내 개인 에이전트 피클은 누적 7,300만 달러를 유치하고 국내 MAU 100만 명을 기록했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"메타 Muse Network 초대부터 발송까지 구조\" src=\"https://lh3.googleusercontent.com/d/1k5WMYITB5Epll9_U8bU3QXnt5W-HzC11\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"국내 개인 에이전트 피클 투자 유치와 통신사 협약\" src=\"https://lh3.googleusercontent.com/d/1yDhO-yik7NqE8nW3JLpRfM0qGpzTuGZk\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>skills.sh 악성 스킬 경고 · GPT-6.2 Cyber · Voxtral 3.1 · Antigravity 앱<\/h2>\n<p>보안 회사 JFrog는 skills.sh에 등록된 악성 스킬 약 1만 개가 윈도우 쿠키·지갑 정보를 노린다고 경고했다. 오픈AI는 GPT-6.2 Cyber를, 미스트랄은 Voxtral 3.1을, 구글은 Antigravity 모바일 앱을 출시했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"skills.sh 악성 스킬 약 1만 개 경고와 설치 전 체크\" src=\"https://lh3.googleusercontent.com/d/1cKohm-a-uml_4e22H7Vg6DYLlE_w4skI\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"OpenAI GPT-6.2 Cyber 취약점 패치 시험 비교\" src=\"https://lh3.googleusercontent.com/d/1YFLofMKEzM_ai47-BJAn18WFz9K5fqYX\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"미스트랄 Voxtral 3.1 요금표와 구글 Antigravity 모바일 앱\" src=\"https://lh3.googleusercontent.com/d/1GWe7j6xguoHk-Z9zf1BEsXzaWsZupTm0\" loading=\"lazy\" decoding=\"async\"><\/p><\/div>","thumbnail":"https://lh3.googleusercontent.com/d/1RAZlxcZ1nveMTykUqs4BGc8xbwSD0rY0=s1000","youtube_thumb":null,"images":["https://lh3.googleusercontent.com/d/1RAZlxcZ1nveMTykUqs4BGc8xbwSD0rY0","https://lh3.googleusercontent.com/d/1k5WMYITB5Epll9_U8bU3QXnt5W-HzC11","https://lh3.googleusercontent.com/d/1yDhO-yik7NqE8nW3JLpRfM0qGpzTuGZk","https://lh3.googleusercontent.com/d/1cKohm-a-uml_4e22H7Vg6DYLlE_w4skI","https://lh3.googleusercontent.com/d/1YFLofMKEzM_ai47-BJAn18WFz9K5fqYX","https://lh3.googleusercontent.com/d/1GWe7j6xguoHk-Z9zf1BEsXzaWsZupTm0"],"image_count":6,"youtube_id":null,"youtube_url":null,"reading_minutes":1,"has_images":true,"is_partial_feed":false},{"uid":"frameai:7774897858963797536","id":"7774897858963797536","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"클로드 5.6 출시, 같은 날 오픈AI는 에이전트 실험을 멈췄다: 12월 21일 AI 뉴스 다섯","title_inferred":false,"published":"2026-12-22T08:49:48+09:00","updated":"2026-12-22T08:49:48+09:00","date":"2026-12-22","labels":["AI뉴스","Claude56","INTELLECT4","OpenAI","뉴빌리티","뉴욕AI법","슈겐Lab"],"tags":[],"category":"AI 뉴스","summary":"12월 21일 하루에 다섯 건이 나왔다. 앤트로픽이 클로드 Opus 5.6과 Sonnet 5.6을 공개하며 무료 플랜 기본 모델을 갈아 끼웠다. 오픈AI는 직원 설정 오류로 인터넷에 나갔던 내부 에이전트 EIM1을 멈추고, 다음 날 미공개 모델 GPT-Ada를 초청 기업에만 여는 프로그램을 열었다. 뉴욕주는 AI 학습 데이터와 생성물 표시를 다루는 법안 두 건에 서명했다…","url":"https://syugen-ai.blogspot.com/2026/12/56-ai-12-21-ai.html","author":"슈겐Lab","content_html":"<div class=\"BLOG_html_snippet\"><p>12월 21일 하루에 다섯 건이 나왔다. 앤트로픽이 클로드 Opus 5.6과 Sonnet 5.6을 공개하며 무료 플랜 기본 모델을 갈아 끼웠다. 오픈AI는 직원 설정 오류로 인터넷에 나갔던 내부 에이전트 EIM1을 멈추고, 다음 날 미공개 모델 GPT-Ada를 초청 기업에만 여는 프로그램을 열었다. 뉴욕주는 AI 학습 데이터와 생성물 표시를 다루는 법안 두 건에 서명했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"12월 21일 AI 뉴스 다섯 가지 정리\" src=\"https://lh3.googleusercontent.com/d/1YdzYnu8mt87-BdconejSTfuAERcKiu7L\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>클로드 Opus 5.6·Sonnet 5.6 · 오픈AI EIM1 중단 · INTELLECT-4<\/h2>\n<p>앤트로픽은 이전 세대와 동일한 API 가격으로 Opus 5.6(입력 $4/출력 $20)과 Sonnet 5.6(입력 $2/출력 $10)을 출시했다. Prime Intellect는 284B 중 13B 활성 MoE 모델 INTELLECT-4를 MIT 라이선스로 공개했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"클로드 Opus 5.6과 Sonnet 5.6 가격과 한도\" src=\"https://lh3.googleusercontent.com/d/1LiotDoiLE7mShGGEBsyBM03awWbd7W57\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"오픈AI EIM1 에이전트 중단과 GPT-Ada Voyager\" src=\"https://lh3.googleusercontent.com/d/1tXCNAsuzCTYpks7eW088ZH67qN4QwuHr\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"Prime Intellect INTELLECT-4 오픈 웨이트 규모와 주의점\" src=\"https://lh3.googleusercontent.com/d/1kejpYXS-YBXIzzkAPkPRyAMAVmUADW0T\" loading=\"lazy\" decoding=\"async\"><\/p><\/div>","thumbnail":"https://lh3.googleusercontent.com/d/1YdzYnu8mt87-BdconejSTfuAERcKiu7L=s1000","youtube_thumb":null,"images":["https://lh3.googleusercontent.com/d/1YdzYnu8mt87-BdconejSTfuAERcKiu7L","https://lh3.googleusercontent.com/d/1LiotDoiLE7mShGGEBsyBM03awWbd7W57","https://lh3.googleusercontent.com/d/1tXCNAsuzCTYpks7eW088ZH67qN4QwuHr","https://lh3.googleusercontent.com/d/1kejpYXS-YBXIzzkAPkPRyAMAVmUADW0T"],"image_count":4,"youtube_id":null,"youtube_url":null,"reading_minutes":1,"has_images":true,"is_partial_feed":false},{"uid":"frameai:8636571040703489622","id":"8636571040703489622","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"30억만 깨워 코드를 짜고, AI가 내 계좌로 주문한다: 12월 20일 AI 뉴스 다섯","title_inferred":false,"published":"2026-12-21T08:51:31+09:00","updated":"2026-12-21T08:51:31+09:00","date":"2026-12-21","labels":["AI뉴스","Cascade3","OpenAI","SpannerCG","WAICO","로빈후드AI","슈겐Lab"],"tags":[],"category":"AI 뉴스","summary":"12월 20일 하루에 다섯 건이 나왔다. 엔비디아가 30억 활성 매개변수 코딩 에이전트 Nemotron-Labs Cascade-3를 열었고, 구글은 코딩 에이전트가 코드를 찾느라 쓰는 토큰을 줄이는 SpannerCG를 내놨다. 로빈후드는 외부 AI 봇에 거래 MCP 서버를 열었고, 중국 주도 정부 간 AI 기구 WAICO가 상하이에서 출범했다. 엔비디아 Cascade-3…","url":"https://syugen-ai.blogspot.com/2026/12/30-ai-12-20-ai.html","author":"슈겐Lab","content_html":"<div class=\"BLOG_html_snippet\"><p>12월 20일 하루에 다섯 건이 나왔다. 엔비디아가 30억 활성 매개변수 코딩 에이전트 Nemotron-Labs Cascade-3를 열었고, 구글은 코딩 에이전트가 코드를 찾느라 쓰는 토큰을 줄이는 SpannerCG를 내놨다. 로빈후드는 외부 AI 봇에 거래 MCP 서버를 열었고, 중국 주도 정부 간 AI 기구 WAICO가 상하이에서 출범했다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"12월 20일 AI 뉴스 다섯 가지 정리\" src=\"https://lh3.googleusercontent.com/d/1zoT3Xn7om5VIpbbZY1Y1Qht4RrAn1IUM\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>엔비디아 Cascade-3 · 구글 SpannerCG · 로빈후드 거래 MCP<\/h2>\n<p>엔비디아 Cascade-3는 316억 매개변수 중 30억만 활성화하는 MoE 코딩 모델이다. 구글 SpannerCG는 저장소 코드를 그래프로 인덱싱해 MCP로 코딩 에이전트의 토큰을 최대 50% 절감한다. 로빈후드 거래 MCP는 ChatGPT·Muse·그록 봇과 연결되며, 주문과 손실의 최종 책임은 고객에게 있다.<\/p>\n<p style=\"text-align: center;\"><img alt=\"엔비디아 Nemotron-Labs Cascade-3 구조와 점수\" src=\"https://lh3.googleusercontent.com/d/1XNUqTzkPiNF5U1LLMgv_PmtM1d2X9MeX\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"구글 SpannerCG 코드 그래프와 토큰 절감\" src=\"https://lh3.googleusercontent.com/d/1GqYKEScPAlCdXkLwDHFfLEGPQAeieGFZ\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img alt=\"로빈후드 거래 MCP와 AI 봇 3종 승인 규칙\" src=\"https://lh3.googleusercontent.com/d/1Av16hyYM9mkfzya-l7_yqKz_7LPv1Klb\" loading=\"lazy\" decoding=\"async\"><\/p><\/div>","thumbnail":"https://lh3.googleusercontent.com/d/1zoT3Xn7om5VIpbbZY1Y1Qht4RrAn1IUM=s1000","youtube_thumb":null,"images":["https://lh3.googleusercontent.com/d/1zoT3Xn7om5VIpbbZY1Y1Qht4RrAn1IUM","https://lh3.googleusercontent.com/d/1XNUqTzkPiNF5U1LLMgv_PmtM1d2X9MeX","https://lh3.googleusercontent.com/d/1GqYKEScPAlCdXkLwDHFfLEGPQAeieGFZ","https://lh3.googleusercontent.com/d/1Av16hyYM9mkfzya-l7_yqKz_7LPv1Klb"],"image_count":4,"youtube_id":null,"youtube_url":null,"reading_minutes":1,"has_images":true,"is_partial_feed":false},{"uid":"frameai:4109384221171657418","id":"4109384221171657418","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"모두의 AI 문 열린 날: 전화 1532-1000, 100번, 카톡 더보기 탭","title_inferred":false,"published":"2026-12-16T08:57:53+09:00","updated":"2026-12-16T21:20:20+09:00","date":"2026-12-16","labels":["AI뉴스","모두의AI","슈겐Lab","에이닷올","이음큐브","카카오톡AI","톡톡박사"],"tags":[],"category":"AI 뉴스","summary":"12월 15일 오전 10시, 정부와 SK텔레콤·카카오·KT가 함께 만든 대국민 AI 서비스 '모두의 AI'가 문을 열었습니다. 앱을 새로 깔지 않아도 되고 기본 기능은 이용량 제한 없이 무료입니다. 세 개의 문: 에이닷올 · 이음큐브 · 톡톡박사 SK텔레콤 에이닷올은 1532-1000번 전화·문자로, KT 이음큐브는 100번과 지니TV·다음 포털로, 카카오 톡톡박사는…","url":"https://syugen-ai.blogspot.com/2026/12/ai-1532-1000-100.html","author":"슈겐Lab","content_html":"<p style=\"text-align: center;\"><img src=\"https://lh3.googleusercontent.com/d/1y3Wv-VdWE3KHyPadV3GKgS3spMVA8576\" alt=\"모두의 AI 출시 첫날 정리\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p>12월 15일 오전 10시, 정부와 SK텔레콤·카카오·KT가 함께 만든 대국민 AI 서비스 '모두의 AI'가 문을 열었습니다. 앱을 새로 깔지 않아도 되고 기본 기능은 이용량 제한 없이 무료입니다.<\/p>\n<h2>세 개의 문: 에이닷올 · 이음큐브 · 톡톡박사<\/h2>\n<p>SK텔레콤 에이닷올은 1532-1000번 전화·문자로, KT 이음큐브는 100번과 지니TV·다음 포털로, 카카오 톡톡박사는 카카오톡 더보기 탭과 웹(ai4all.kakao.com)에서 열립니다.<\/p>\n<p style=\"text-align: center;\"><img src=\"https://lh3.googleusercontent.com/d/1pe79tHITk1a66311dQuFZNQ83LCPtCHp\" alt=\"톡톡박사는 카카오톡 더보기 탭에서 열린다\" loading=\"lazy\" decoding=\"async\"><\/p>\n<p style=\"text-align: center;\"><img src=\"https://lh3.googleusercontent.com/d/1na1snbzEmP4T-bViQMtLo183m3kVojSe\" alt=\"세 서비스가 대신 해 주는 일\" loading=\"lazy\" decoding=\"async\"><\/p>\n<h2>무료의 조건과 남는 기록<\/h2>\n<p>범용 챗봇과 공공서비스 기능은 최소 2030년까지 무료 기조를 유지하며, 대화 기록 보관 기간은 에이닷올 180일, 톡톡박사·이음큐브 1년입니다.<\/p>","thumbnail":"https://lh3.googleusercontent.com/d/1y3Wv-VdWE3KHyPadV3GKgS3spMVA8576=s1000","youtube_thumb":null,"images":["https://lh3.googleusercontent.com/d/1y3Wv-VdWE3KHyPadV3GKgS3spMVA8576","https://lh3.googleusercontent.com/d/1pe79tHITk1a66311dQuFZNQ83LCPtCHp","https://lh3.googleusercontent.com/d/1na1snbzEmP4T-bViQMtLo183m3kVojSe"],"image_count":3,"youtube_id":null,"youtube_url":null,"reading_minutes":1,"has_images":true,"is_partial_feed":false},{"uid":"frameai:5205005399573406097","id":"5205005399573406097","source":"frameai","source_name":"프레임AI","source_short":"프레임AI","platform":"blogger","channel_group":"ai","title":"AI가 화면을 직접 누르는 두 가지 길: OpenAI Skydive와 Opera WebMCP","title_inferred":false,"published":"2026-12-15T09:08:14+09:00","updated":"2026-12-15T09:08:14+09:00","date":"2026-12-15","labels":["AI뉴스","AI에이전트","ChatGPT","OpenAISkydive","OperaWebMCP","브라우저AI","슈겐Lab"],"tags":[],"category":"에이전트·개발","summary":"12월 14일 OpenAI가 Skydive를 공개했다. 말하거나 타이핑해서 시키면 AI가 화면을 보고 앱을 클릭하고 타이핑한다. 사흘 앞선 12월 10일에는 Opera가 WebMCP 지원을 켰다. 브라우저에 내장된 AI가 웹사이트가 페이지 안에 선언한 도구를 직접 부른다. 스크린샷 루프를 버린 OpenAI Skydive Skydive는 데스크톱 전체를 실시간 영상으로 보며…","url":"https://syugen-ai.blogspot.com/2026/12/ai-openai-skydive-opera-webmcp.html","author":"슈겐Lab","content_html":"<p>12월 14일 OpenAI가 Skydive를 공개했다. 말하거나 타이핑해서 시키면 AI가 화면을 보고 앱을 클릭하고 타이핑한다. 사흘 앞선 12월 10일에는 Opera가 WebMCP 지원을 켰다. 브라우저에 내장된 AI가 웹사이트가 페이지 안에 선언한 도구를 직접 부른다.<\/p>\n<h2>스크린샷 루프를 버린 OpenAI Skydive<\/h2>\n<p>Skydive는 데스크톱 전체를 실시간 영상으로 보며 동작해 기존 computer use 대비 Default 17배, Fastest 26배 빠르다. OSWorld 2.1 기준 평균 작업 시간이 11분에서 약 2분으로 줄었다.<\/p>\n<h2>페이지 도구만 호출하는 Opera WebMCP<\/h2>\n<p>WebMCP는 사용자가 열어 둔 페이지 안에서 사이트가 선언한 도구만 호출하며, 로그인 정보나 쿠키를 AI에 넘기지 않는다. 상태를 바꾸는 도구는 매번 사용자 승인을 묻는 것이 기본값이다.<\/p>\n<h2>맡기기 전에 확인할 세 가지<\/h2>\n<p>① 쓰기·삭제·결제 승인선 확인 ② 로그인·쿠키 노출 범위 ③ 지원 OS·요금제·사용 한도를 먼저 점검하고 반복 작업부터 시험하는 편이 안전하다.<\/p>","thumbnail":null,"youtube_thumb":null,"images":[],"image_count":0,"youtube_id":null,"youtube_url":null,"reading_minutes":1,"has_images":false,"is_partial_feed":false},{"uid":"marketpulse:1705899613007644613","id":"1705899613007644613","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"12월 14일 코스피 전망 | 하루 8천억 받쳐 주던 매수가 끝나갑니다, 월요일 코스피는? #코스피 #하이닉스","title_inferred":false,"published":"2026-12-14T07:09:43+09:00","updated":"2026-12-14T07:09:43+09:00","date":"2026-12-14","labels":[],"tags":["코스피","하이닉스"],"category":"장전·코스피 전망","summary":"Market Pulse 2026-12-14 아침편 · 미국 마감 → 원인 → 오늘 국내 장 영향 ▶ 90초 영상으로 보기: https://www.youtube.com/shorts/65_0z9cIyR4 오늘의 브리핑 금요일 코스피 지수는 하루에 5퍼센트 넘게 빠졌고, 외국인은 여섯 거래일째 팔았습니다. 14일 월요일 아침, 미국 반도체 지수는 4퍼센트 넘게 반등했고…","url":"https://marketpulse-kr.blogspot.com/2026/12/12-14-8.html","author":"슈겐Lab","content_html":"<p><b>Market Pulse 2026-12-14 아침편 · 미국 마감 → 원인 → 오늘 국내 장 영향<\/b><\/p>\n<p>▶ 90초 영상으로 보기: <a href=\"https://www.youtube.com/shorts/65_0z9cIyR4\">https://www.youtube.com/shorts/65_0z9cIyR4<\/a><\/p>\n<h3>오늘의 브리핑<\/h3>\n<p>금요일 코스피 지수는 하루에 5퍼센트 넘게 빠졌고, 외국인은 여섯 거래일째 팔았습니다. 14일 월요일 아침, 미국 반도체 지수는 4퍼센트 넘게 반등했고 마이크론은 6퍼센트 넘게 올랐습니다.<\/p>\n<p>국내 수급에서는 SK하이닉스 20조원 규모 자사주 매입 종료가 임박해 하루 8천억원대 매수 주체 공백이 변수입니다. 체크는 외국인 수급, 하이닉스 자사주, 오라클 실적입니다.<\/p>\n<h3>인과관계 한눈에<\/h3>\n<ul>\n<li>수급 경로: SK하이닉스 자사주 매입 종료 + 외국인 6거래일 연속 매도 → 코스피 지수 변동성 확대 가능성<\/li>\n<li>반등 재료: 미국 반도체 지수 +4.24%, 국제유가·금리 하락, 미국 셧다운 회피 → 야간선물 2% 안팎 상승<\/li>\n<li>경계 경로: 미국 AI 데이터센터 자금 조달 의문과 오라클 실적·미국 11월 생산자물가<\/li>\n<\/ul>\n<hr>\n<p>🔔 <a href=\"https://www.youtube.com/@Marketpulse-1851\">유튜브 Market Pulse 구독하기<\/a> · 📋 <a href=\"https://www.latpeed.com/products/pFpNZ\">무료 PDF 아침 5분 체크리스트<\/a><\/p>\n<p><i>※ 이 글은 정보 제공 목적이며 투자 권유가 아닙니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/65_0z9cIyR4/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"65_0z9cIyR4","youtube_url":"https://youtu.be/65_0z9cIyR4","reading_minutes":1,"has_images":false,"is_partial_feed":false},{"uid":"marketpulse:5782664634316197786","id":"5782664634316197786","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"금요일 코스피 -5.36%, 다음 주 오라클·소매판매·마이크론 이 셋을 보세요 #증시","title_inferred":false,"published":"2026-12-13T19:01:54+09:00","updated":"2026-12-13T19:01:54+09:00","date":"2026-12-13","labels":[],"tags":["증시"],"category":"주간 브리핑","summary":"Market Pulse 2026-12-13 주간편 · 이번 주 결산 → 다음 주 체크 셋 ▶ 90초 영상으로 보기: https://www.youtube.com/shorts/ZZ9Z_8jPEcg 이번 주 브리핑 코스피 지수가 한 주 동안 3퍼센트 넘게 빠져 5,064포인트로 마감했습니다. 연준 12월 25bp 인상에 AI 데이터센터 자금줄 의문이 겹쳐 외국인이 5조 원 넘게…","url":"https://marketpulse-kr.blogspot.com/2026/12/536.html","author":"슈겐Lab","content_html":"<p><b>Market Pulse 2026-12-13 주간편 · 이번 주 결산 → 다음 주 체크 셋<\/b><\/p>\n<p>▶ 90초 영상으로 보기: <a href=\"https://www.youtube.com/shorts/ZZ9Z_8jPEcg\">https://www.youtube.com/shorts/ZZ9Z_8jPEcg<\/a><\/p>\n<h3>이번 주 브리핑<\/h3>\n<p>코스피 지수가 한 주 동안 3퍼센트 넘게 빠져 5,064포인트로 마감했습니다. 연준 12월 25bp 인상에 AI 데이터센터 자금줄 의문이 겹쳐 외국인이 5조 원 넘게 순매도했습니다.<\/p>\n<h3>다음 주 체크 셋 (한국시간)<\/h3>\n<ul>\n<li>12월 15일 화요일 아침 7시: 오라클 실적 설명회<\/li>\n<li>12월 16일 수요일 밤 10시 30분: 미국 11월 소매판매<\/li>\n<li>12월 18일 금요일 새벽 6시 30분: 마이크론 실적 설명회<\/li>\n<\/ul>\n<p><i>※ 이 글은 정보 제공 목적이며 투자 권유가 아닙니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/ZZ9Z_8jPEcg/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"ZZ9Z_8jPEcg","youtube_url":"https://youtu.be/ZZ9Z_8jPEcg","reading_minutes":1,"has_images":false,"is_partial_feed":false},{"uid":"marketpulse:5052067647915625569","id":"5052067647915625569","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"12월 12일 코스피 전망 | 코스피 5.36% 빠진 밤, 미국 반도체 4.2% 반등. 월요일은? #반도체 #증시","title_inferred":false,"published":"2026-12-12T07:03:30+09:00","updated":"2026-12-12T07:03:30+09:00","date":"2026-12-12","labels":[],"tags":["반도체","증시"],"category":"장전·코스피 전망","summary":"Market Pulse 2026-12-12 아침편 · 미국 마감 → 원인 → 오늘 국내 장 영향 ▶ 90초 영상으로 보기: https://www.youtube.com/shorts/d8XtY4MpcPc 오늘의 브리핑 금요일 코스피가 5.36% 하락한 직후 토요일 새벽 미국 반도체 지수는 4.24% 반등했고 마이크론(+6.62%)과 브로드컴(+8%)이 강세를 보였습니다…","url":"https://marketpulse-kr.blogspot.com/2026/12/12-12-536-42.html","author":"슈겐Lab","content_html":"<p><b>Market Pulse 2026-12-12 아침편 · 미국 마감 → 원인 → 오늘 국내 장 영향<\/b><\/p>\n<p>▶ 90초 영상으로 보기: <a href=\"https://www.youtube.com/shorts/d8XtY4MpcPc\">https://www.youtube.com/shorts/d8XtY4MpcPc<\/a><\/p>\n<h3>오늘의 브리핑<\/h3>\n<p>금요일 코스피가 5.36% 하락한 직후 토요일 새벽 미국 반도체 지수는 4.24% 반등했고 마이크론(+6.62%)과 브로드컴(+8%)이 강세를 보였습니다. 국제유가 -5.9% 하락과 10년물 금리 안정이 반등 배경입니다.<\/p>\n<p>월요일 체크 3가지: ① 주말 국제유가와 미국 예산안 결과 ② 월요일 9시 시초가 ③ 오전 10시까지 외국인 현물 수급.<\/p>\n<p><i>※ 이 글은 정보 제공 목적이며 투자 권유가 아닙니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/d8XtY4MpcPc/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"d8XtY4MpcPc","youtube_url":"https://youtu.be/d8XtY4MpcPc","reading_minutes":1,"has_images":false,"is_partial_feed":false},{"uid":"marketpulse:6930485718043959662","id":"6930485718043959662","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"12월 11일 코스피 마감 | 코스피 -5.36% 마감, 외국인 2조 7천억 판 이유 #코스피마감","title_inferred":false,"published":"2026-12-11T17:07:56+09:00","updated":"2026-12-11T17:07:56+09:00","date":"2026-12-11","labels":[],"tags":["코스피마감"],"category":"코스피 마감","summary":"Market Pulse 2026-12-11 오후편 · 국내 마감 → 원인 → 오늘 밤·내일 체크 ▶ 90초 영상으로 보기: https://www.youtube.com/shorts/dbI7m1o3N4A 오늘의 브리핑 코스피 지수가 5.36% 급락한 5,064포인트로 마감했습니다. 외국인이 잠정 2조 7천억 원 가까이 순매도하며 6거래일 연속 매도를 이어갔고…","url":"https://marketpulse-kr.blogspot.com/2026/12/12-11-536-2-7.html","author":"슈겐Lab","content_html":"<p><b>Market Pulse 2026-12-11 오후편 · 국내 마감 → 원인 → 오늘 밤·내일 체크<\/b><\/p>\n<p>▶ 90초 영상으로 보기: <a href=\"https://www.youtube.com/shorts/dbI7m1o3N4A\">https://www.youtube.com/shorts/dbI7m1o3N4A<\/a><\/p>\n<h3>오늘의 브리핑<\/h3>\n<p>코스피 지수가 5.36% 급락한 5,064포인트로 마감했습니다. 외국인이 잠정 2조 7천억 원 가까이 순매도하며 6거래일 연속 매도를 이어갔고, 삼성전자(-5.89%)와 SK하이닉스(-8.12%)가 지수를 끌어내렸습니다.<\/p>\n<p>상대적으로 버틴 업종은 로봇주로, 로보티즈(+2.66%)와 레인보우로보틱스(+0.18%)가 상승 마감했습니다.<\/p>\n<p><i>※ 이 글은 정보 제공 목적이며 투자 권유가 아닙니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/dbI7m1o3N4A/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"dbI7m1o3N4A","youtube_url":"https://youtu.be/dbI7m1o3N4A","reading_minutes":1,"has_images":false,"is_partial_feed":false},{"uid":"marketpulse:5089836542599939509","id":"5089836542599939509","source":"marketpulse","source_name":"마켓펄스","source_short":"마켓펄스","platform":"blogger","channel_group":"market","title":"12월 8일 코스피 마감 | 외국인이 1조 팔았는데 코스피 +2%, 누가 받았을까? #코스피마감","title_inferred":false,"published":"2026-12-08T16:46:57+09:00","updated":"2026-12-08T16:46:57+09:00","date":"2026-12-08","labels":[],"tags":["코스피마감"],"category":"코스피 마감","summary":"Market Pulse 2026-12-08 오후편 · 국내 마감 → 원인 → 오늘 밤·내일 체크 ▶ 90초 영상으로 보기: https://www.youtube.com/shorts/5uejHZAbmqE 오늘의 브리핑 외국인이 코스피 현물을 잠정 1조 원 넘게 순매도했지만 기관 매수와 비반도체 순환매로 코스피는 +2.00% 오른 5,328포인트로 마감했습니다…","url":"https://marketpulse-kr.blogspot.com/2026/12/12-8-1-2.html","author":"슈겐Lab","content_html":"<p><b>Market Pulse 2026-12-08 오후편 · 국내 마감 → 원인 → 오늘 밤·내일 체크<\/b><\/p>\n<p>▶ 90초 영상으로 보기: <a href=\"https://www.youtube.com/shorts/5uejHZAbmqE\">https://www.youtube.com/shorts/5uejHZAbmqE<\/a><\/p>\n<h3>오늘의 브리핑<\/h3>\n<p>외국인이 코스피 현물을 잠정 1조 원 넘게 순매도했지만 기관 매수와 비반도체 순환매로 코스피는 +2.00% 오른 5,328포인트로 마감했습니다. LG에너지솔루션(+7.95%) 생산 재개 소식에 이차전지·철강·금융이 강세를 이끌었습니다.<\/p>\n<p><i>※ 이 글은 정보 제공 목적이며 투자 권유가 아닙니다.<\/i><\/p>","thumbnail":null,"youtube_thumb":"https://i.ytimg.com/vi/5uejHZAbmqE/hqdefault.jpg","images":[],"image_count":0,"youtube_id":"5uejHZAbmqE","youtube_url":"https://youtu.be/5uejHZAbmqE","reading_minutes":1,"has_images":false,"is_partial_feed":false}]}</script>
+
+  <script>
+    (() => {
+      const PAGE_STEP = 12;
+
+      const SOURCE_META = {
+        all: { label: '전체 통합', short: '전체', dot: '#22d3ee', badgeClass: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200' },
+        frameai: { label: '프레임AI', short: '프레임AI', dot: '#818cf8', badgeClass: 'bg-indigo-500/22 border-indigo-400/45 text-indigo-200' },
+        marketpulse: { label: '마켓펄스', short: '마켓펄스', dot: '#10b981', badgeClass: 'bg-emerald-500/22 border-emerald-400/45 text-emerald-200' },
+        naver_syugen: { label: '슈겐 AI (네이버)', short: '네이버 슈겐AI', dot: '#22c55e', badgeClass: 'bg-green-500/22 border-green-400/45 text-green-200' },
+      };
+
+      const state = {
+        data: null,
+        allPosts: [],
+        sourceScoped: [],
+        filtered: [],
+        source: 'all',
+        category: '전체',
+        label: '',
+        query: '',
+        sort: 'newest',
+        imagesOnly: false,
+        youtubeOnly: false,
+        visibleCount: PAGE_STEP,
+        activeList: [],
+        activeIndex: -1,
+        ytExpanded: false,
+        lightboxImages: [],
+        lightboxIndex: 0,
+        fontSize: Number(localStorage.getItem('syugen_unified_reader_font_size')) || 16.5,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('opacity-0', 'translate-y-4');
+        t.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          t.classList.add('opacity-0', 'translate-y-4');
+          t.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+
+      function formatDate(d) {
+        return (d || '').slice(0, 10).replace(/-/g, '.');
+      }
+
+      function getSourceMeta(src) {
+        return SOURCE_META[src] || SOURCE_META.frameai;
+      }
+
+      function getCategoryBadgeClass(cat, source) {
+        if (source === 'marketpulse') return 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200';
+        if (source === 'naver_syugen') return 'bg-green-500/15 border-green-400/35 text-green-200';
+        if (cat === '에이전트·개발') return 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200';
+        if (cat === 'AI 영상·오디오') return 'bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-200';
+        if (cat === '로컬 AI·이미지') return 'bg-teal-500/15 border-teal-400/40 text-teal-200';
+        return 'bg-indigo-500/15 border-indigo-400/35 text-indigo-200';
+      }
+
+      function fallbackSvgDataUri(title, source, category) {
+        const isMp = source === 'marketpulse';
+        const isNv = source === 'naver_syugen';
+        const c1 = isMp ? '#072219' : (isNv ? '#072112' : '#0b1230');
+        const c2 = isMp ? '#0b1915' : (isNv ? '#0a1810' : '#081b28');
+        const stroke = isMp ? '#10b981' : (isNv ? '#22c55e' : '#818cf8');
+        const tag = escapeHtml(getSourceMeta(source).short + ' · ' + (category || ''));
+        const safeTitle = escapeHtml((title || '').slice(0, 26));
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+          <rect width="640" height="360" fill="url(#g)"/>
+          <path d="M40 250 L150 215 L240 240 L345 155 L440 185 L540 110 L600 130" fill="none" stroke="${stroke}" stroke-width="4" stroke-opacity="0.45" stroke-linecap="round"/>
+          <text x="38" y="64" fill="${stroke}" font-size="20" font-family="Pretendard, sans-serif" font-weight="700">${tag}</text>
+          <text x="38" y="314" fill="#f1f5f9" font-size="22" font-family="Pretendard, sans-serif" font-weight="600">${safeTitle}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      function getCardImage(post) {
+        return post.thumbnail || post.youtube_thumb || '';
+      }
+
+      function getPostTags(post) {
+        const merged = [];
+        const seen = new Set();
+        [...(post.labels || []), ...(post.tags || [])].forEach((t) => {
+          if (t && t !== '슈겐Lab' && !seen.has(t)) {
+            seen.add(t);
+            merged.push(t);
+          }
+        });
+        return merged;
+      }
+
+      function applyFontSize() {
+        document.documentElement.style.setProperty('--reader-font-size', state.fontSize + 'px');
+        try { localStorage.setItem('syugen_unified_reader_font_size', String(state.fontSize)); } catch (e) {}
+      }
+
+      function updateSourceScope() {
+        state.sourceScoped = state.source === 'all'
+          ? state.allPosts
+          : state.allPosts.filter((p) => p.source === state.source);
+      }
+
+      function renderSourceTabs() {
+        const counts = {
+          all: state.allPosts.length,
+          frameai: state.allPosts.filter((p) => p.source === 'frameai').length,
+          marketpulse: state.allPosts.filter((p) => p.source === 'marketpulse').length,
+          naver_syugen: state.allPosts.filter((p) => p.source === 'naver_syugen').length,
+        };
+        const keys = ['all', 'frameai', 'marketpulse', 'naver_syugen'];
+        $('source-tabs').innerHTML = keys.map((k) => {
+          const sm = SOURCE_META[k];
+          const activeClass = state.source === k ? `active-${k}` : '';
+          return `<button type="button" data-source-tab="${k}" class="source-tab ${activeClass}">
+            <span class="h-2 w-2 rounded-full" style="background:${sm.dot}"></span>
+            <span>${escapeHtml(sm.label)}</span>
+            <span class="mono text-[11px] opacity-75">${counts[k]}</span>
+          </button>`;
+        }).join('');
+        $('source-tabs').querySelectorAll('[data-source-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.source = btn.dataset.sourceTab;
+            state.category = '전체';
+            state.label = '';
+            state.visibleCount = PAGE_STEP;
+            updateSourceScope();
+            renderSourceTabs();
+            renderSpotlight();
+            renderAnalytics();
+            renderFilterChips();
+            syncFilterUI();
+            applyFilters();
+          });
+        });
+      }
+
+      function renderKPIs() {
+        const m = state.data.meta || {};
+        const posts = state.allPosts;
+        const cFrame = posts.filter((p) => p.source === 'frameai').length;
+        const cMp = posts.filter((p) => p.source === 'marketpulse').length;
+        const cNv = posts.filter((p) => p.source === 'naver_syugen').length;
+
+        $('kpi-total').textContent = `${posts.length}편`;
+        $('kpi-total-sub').textContent = `프레임AI ${cFrame} · 마켓펄스 ${cMp} · 네이버 ${cNv}`;
+
+        const ytCount = posts.filter((p) => p.youtube_id).length;
+        $('kpi-youtube').textContent = `${ytCount}편`;
+
+        const imgPosts = posts.filter((p) => p.has_images).length;
+        const totalInline = posts.reduce((acc, p) => acc + (p.image_count || (p.images ? p.images.length : 0)), 0);
+        $('kpi-images').textContent = `${imgPosts}편`;
+        $('kpi-images-sub').textContent = `본문 이미지 ${totalInline}장 · 확대 지원`;
+
+        const dates = posts.map((p) => p.date).filter(Boolean).sort();
+        const oldest = m.oldest_date || dates[0] || '-';
+        const newest = m.newest_date || dates[dates.length - 1] || '-';
+        $('kpi-range').textContent = oldest !== '-' ? `${formatDate(oldest)} ~ ${formatDate(newest)}` : '-';
+        if (m.synced_at) {
+          $('kpi-synced').textContent = `동기화: ${m.synced_at.replace('T', ' ').slice(0, 16)} KST`;
+        }
+      }
+
+      function renderTicker() {
+        const items = state.allPosts.slice(0, 12);
+        if (!items.length) return;
+        const html = items.map((p) => {
+          const sm = getSourceMeta(p.source);
+          return `<button type="button" data-open-uid="${escapeHtml(p.uid)}" class="inline-flex items-center gap-2 mr-8 hover:text-cyan-200 transition cursor-pointer whitespace-nowrap">
+            <span class="rounded px-1.5 py-[1px] text-[10px] font-bold border ${sm.badgeClass}">${escapeHtml(sm.short)}</span>
+            <span class="text-slate-400 mono text-[11px]">${escapeHtml((p.date || '').slice(5))}</span>
+            <span>${escapeHtml(p.title)}</span>
+          </button>`;
+        }).join('');
+        $('ticker-track').innerHTML = html + html;
+        $('ticker-track').querySelectorAll('[data-open-uid]').forEach((btn) => {
+          btn.addEventListener('click', () => openReaderByUid(btn.dataset.openUid));
+        });
+      }
+
+      function buildSpotlightCardHtml(p, compact) {
+        const sm = getSourceMeta(p.source);
+        const img = getCardImage(p) || fallbackSvgDataUri(p.title, p.source, p.category);
+        const fallbackImg = fallbackSvgDataUri(p.title, p.source, p.category);
+        const tags = getPostTags(p).slice(0, 4);
+        if (compact) {
+          return `<div class="card-surface overflow-hidden group flex flex-col">
+            <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="relative aspect-[16/9] w-full overflow-hidden text-left cursor-pointer bg-slate-950">
+              <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}" referrerpolicy="no-referrer" loading="lazy"
+                onerror="this.onerror=null;this.src='${fallbackImg}';"
+                class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]">
+              <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050914]/85 via-transparent to-transparent"></div>
+              <span class="absolute top-3 left-3 rounded-full border px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-md ${sm.badgeClass}">${escapeHtml(sm.label)}</span>
+              <div class="absolute bottom-3 left-3 flex items-center gap-1.5">
+                ${p.youtube_id ? '<span class="rounded-full bg-red-600/90 px-2.5 py-0.5 text-[10.5px] font-bold text-white">▶ 영상 재생</span>' : ''}
+                ${p.image_count ? `<span class="rounded-full bg-black/70 border border-white/15 px-2.5 py-0.5 text-[10.5px] text-cyan-200 mono">IMG ${p.image_count}</span>` : ''}
+              </div>
+            </button>
+            <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 text-xs mb-2.5">
+                  <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getCategoryBadgeClass(p.category, p.source)}">${escapeHtml(p.category)}</span>
+                  <span class="text-slate-400 mono">${formatDate(p.date)}</span>
+                  <span class="text-slate-500">· 약 ${p.reading_minutes || 1}분</span>
+                </div>
+                <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="text-left w-full cursor-pointer">
+                  <h3 class="text-lg sm:text-xl font-extrabold text-white leading-snug clamp-2 group-hover:text-cyan-200 transition">${escapeHtml(p.title)}</h3>
+                </button>
+                <p class="mt-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed clamp-3">${escapeHtml(p.summary)}</p>
+                ${tags.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${tags.map((t) => `<span class="rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[10.5px] text-slate-300">#${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+              </div>
+              <div class="mt-5 flex flex-wrap items-center gap-2">
+                <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 px-4 py-2 text-xs font-bold text-[#050914] hover:opacity-95 transition cursor-pointer">
+                  허브에서 바로 읽기
+                </button>
+                ${p.youtube_id ? `<button type="button" data-open-uid="${escapeHtml(p.uid)}" data-auto-yt="1" class="rounded-full border border-red-400/40 bg-red-500/15 px-3.5 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/25 transition cursor-pointer">▶ 영상 보기</button>` : ''}
+                <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-white/15 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:border-white/35 transition">원문 ↗</a>
+              </div>
+            </div>
+          </div>`;
+        }
+        return `<div class="card-surface overflow-hidden group grid grid-cols-1 lg:grid-cols-12">
+          <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="lg:col-span-6 relative aspect-[16/10] lg:aspect-auto lg:min-h-[300px] overflow-hidden text-left cursor-pointer bg-slate-950">
+            <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}" referrerpolicy="no-referrer" loading="lazy"
+              onerror="this.onerror=null;this.src='${fallbackImg}';"
+              class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]">
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050914]/75 via-transparent to-transparent"></div>
+            <span class="absolute top-4 left-4 rounded-full border px-3 py-1 text-xs font-bold backdrop-blur-md ${sm.badgeClass}">${escapeHtml(sm.label)}</span>
+          </button>
+          <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-3">
+                <span class="rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${getCategoryBadgeClass(p.category, p.source)}">${escapeHtml(p.category)}</span>
+                <span class="text-xs text-slate-400 mono">${formatDate(p.date)}</span>
+                ${p.image_count ? `<span class="text-xs text-cyan-300 mono">이미지 ${p.image_count}장</span>` : ''}
+                ${p.youtube_id ? '<span class="text-xs text-red-300 font-semibold">▶ 유튜브 연동</span>' : ''}
+              </div>
+              <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="text-left cursor-pointer">
+                <h3 class="text-xl sm:text-2xl font-extrabold text-white leading-snug group-hover:text-cyan-200 transition">${escapeHtml(p.title)}</h3>
+              </button>
+              <p class="mt-3 text-sm text-slate-300 leading-relaxed clamp-3">${escapeHtml(p.summary)}</p>
+              ${tags.length ? `<div class="mt-4 flex flex-wrap gap-1.5">${tags.map((t) => `<span class="rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[11px] text-slate-300">#${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+            </div>
+            <div class="mt-6 flex flex-wrap items-center gap-2.5">
+              <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 px-5 py-2.5 text-xs sm:text-sm font-bold text-[#050914] hover:opacity-95 transition cursor-pointer">
+                허브에서 바로 읽기
+              </button>
+              ${p.youtube_id ? `<button type="button" data-open-uid="${escapeHtml(p.uid)}" data-auto-yt="1" class="rounded-full border border-red-400/40 bg-red-500/15 px-4 py-2.5 text-xs sm:text-sm font-semibold text-red-100 hover:bg-red-500/25 transition cursor-pointer">▶ 여기서 영상 재생</button>` : ''}
+              <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-white/20 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white transition">원문 ↗</a>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function renderSpotlight() {
+        const container = $('spotlight-container');
+        if (!state.sourceScoped.length) {
+          container.innerHTML = '';
+          $('spotlight-meta').textContent = '';
+          return;
+        }
+        if (state.source === 'all') {
+          const latestAi = state.allPosts.find((p) => p.source === 'frameai' || p.source === 'naver_syugen');
+          const latestMp = state.allPosts.find((p) => p.source === 'marketpulse');
+          const picks = [latestAi, latestMp].filter(Boolean);
+          $('spotlight-heading').innerHTML = '<span class="h-2 w-2 rounded-full bg-cyan-400"></span> 최신 발행 듀얼 하이라이트';
+          $('spotlight-meta').textContent = 'AI 리포트 × 증시 브리핑 최신 각 1편';
+          container.innerHTML = picks.length === 2
+            ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">${picks.map((p) => buildSpotlightCardHtml(p, true)).join('')}</div>`
+            : buildSpotlightCardHtml(state.allPosts[0], false);
+        } else {
+          const p = state.sourceScoped[0];
+          const sm = getSourceMeta(state.source);
+          $('spotlight-heading').innerHTML = `<span class="h-2 w-2 rounded-full" style="background:${sm.dot}"></span> ${escapeHtml(sm.label)} 최신 발행`;
+          $('spotlight-meta').textContent = `${formatDate(p.date)} · 읽기 약 ${p.reading_minutes || 1}분`;
+          container.innerHTML = buildSpotlightCardHtml(p, false);
+        }
+        container.querySelectorAll('[data-open-uid]').forEach((el) => {
+          el.addEventListener('click', () => openReaderByUid(el.dataset.openUid, el.dataset.autoYt === '1'));
+        });
+      }
+
+      function renderAnalytics() {
+        const posts = state.sourceScoped;
+        const catCounts = {};
+        const monthCounts = {};
+        posts.forEach((p) => {
+          catCounts[p.category] = (catCounts[p.category] || 0) + 1;
+          const ym = (p.date || '').slice(0, 7);
+          if (ym) monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+        });
+
+        const sortedCats = Object.entries(catCounts).sort((a, b) => b[1] - a[1]);
+        const maxCat = sortedCats.length ? sortedCats[0][1] : 1;
+        $('category-bars').innerHTML = sortedCats.length
+          ? sortedCats.map(([cat, count]) => {
+              const pct = Math.max(6, Math.round((count / maxCat) * 100));
+              const share = Math.round((count / Math.max(1, posts.length)) * 100);
+              return `<button type="button" data-cat-bar="${escapeHtml(cat)}" class="w-full text-left group cursor-pointer">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-200 group-hover:text-cyan-200 transition">${escapeHtml(cat)}</span>
+                  <span class="mono text-slate-400">${count}편 (${share}%)</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-500" style="width:${pct}%"></div>
+                </div>
+              </button>`;
+            }).join('')
+          : '<div class="text-xs text-slate-400 py-4">표시할 주제 데이터가 없습니다.</div>';
+
+        $('category-bars').querySelectorAll('[data-cat-bar]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.category = state.category === btn.dataset.catBar ? '전체' : btn.dataset.catBar;
+            state.visibleCount = PAGE_STEP;
+            syncFilterUI();
+            applyFilters();
+            $('archive').scrollIntoView({ behavior: 'smooth' });
+          });
+        });
+
+        const months = Object.entries(monthCounts).sort((a, b) => a[0].localeCompare(b[0]));
+        const maxM = months.length ? Math.max(...months.map((x) => x[1])) : 1;
+        $('monthly-badge').textContent = `${months.length}개월 · ${posts.length}편`;
+        $('monthly-bars').innerHTML = months.length
+          ? months.map(([ym, count]) => {
+              const h = Math.max(18, Math.round((count / maxM) * 100));
+              return `<div class="flex-1 flex flex-col items-center justify-end h-full">
+                <div class="text-xs font-bold text-cyan-200 mono mb-1">${count}</div>
+                <div class="w-full max-w-[58px] rounded-t-lg bg-gradient-to-t from-indigo-600/80 to-emerald-400/90 border border-cyan-300/30" style="height:${h}%"></div>
+                <div class="mt-1.5 text-[11px] text-slate-400 mono">${ym.slice(2).replace('-', '.')}</div>
+              </div>`;
+            }).join('')
+          : '<div class="w-full text-center text-xs text-slate-400 self-center">집계 대기 중</div>';
+
+        const srcSummary = [
+          { key: 'frameai', label: '프레임AI', color: 'text-indigo-300' },
+          { key: 'marketpulse', label: '마켓펄스', color: 'text-emerald-300' },
+          { key: 'naver_syugen', label: '네이버 슈겐AI', color: 'text-green-300' },
+        ];
+        $('source-breakdown').innerHTML = srcSummary.map((s) => {
+          const cnt = state.allPosts.filter((p) => p.source === s.key).length;
+          return `<div class="rounded-lg bg-white/5 border border-white/10 py-2 px-1">
+            <div class="text-[10.5px] text-slate-400 truncate">${s.label}</div>
+            <div class="text-sm font-extrabold mono ${s.color} mt-0.5">${cnt}편</div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderFilterChips() {
+        const catCounts = { '전체': state.sourceScoped.length };
+        const labelCounts = {};
+        state.sourceScoped.forEach((p) => {
+          catCounts[p.category] = (catCounts[p.category] || 0) + 1;
+          getPostTags(p).forEach((lb) => {
+            labelCounts[lb] = (labelCounts[lb] || 0) + 1;
+          });
+        });
+
+        const cats = ['전체', ...Object.keys(catCounts).filter((k) => k !== '전체').sort((a, b) => catCounts[b] - catCounts[a])];
+        $('category-chips').innerHTML = cats.map((cat) => `
+          <button type="button" data-cat-chip="${escapeHtml(cat)}" class="chip ${state.category === cat ? 'active' : ''}">
+            ${escapeHtml(cat)} <span class="mono opacity-75 ml-0.5">${catCounts[cat]}</span>
+          </button>`).join('');
+        $('category-chips').querySelectorAll('[data-cat-chip]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.category = btn.dataset.catChip;
+            state.visibleCount = PAGE_STEP;
+            syncFilterUI();
+            applyFilters();
+          });
+        });
+
+        const topLabels = Object.entries(labelCounts).sort((a, b) => b[1] - a[1]).slice(0, 16);
+        $('label-chips').innerHTML = topLabels.length
+          ? topLabels.map(([lb, count]) => `
+              <button type="button" data-label-chip="${escapeHtml(lb)}" class="label-chip ${state.label === lb ? 'active' : ''}">
+                #${escapeHtml(lb)} <span class="mono opacity-65">${count}</span>
+              </button>`).join('')
+          : '<span class="text-xs text-slate-500">표시할 라벨이 없습니다.</span>';
+        $('label-chips').querySelectorAll('[data-label-chip]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const clicked = btn.dataset.labelChip;
+            state.label = state.label === clicked ? '' : clicked;
+            state.visibleCount = PAGE_STEP;
+            syncFilterUI();
+            applyFilters();
+          });
+        });
+      }
+
+      function syncFilterUI() {
+        $('category-chips').querySelectorAll('[data-cat-chip]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.catChip === state.category);
+        });
+        $('label-chips').querySelectorAll('[data-label-chip]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.labelChip === state.label);
+        });
+        $('filter-img-only').classList.toggle('active', state.imagesOnly);
+        $('filter-yt-only').classList.toggle('active', state.youtubeOnly);
+        $('sort-newest').className = state.sort === 'newest'
+          ? 'rounded-full px-3 py-1 font-semibold bg-indigo-500/30 text-white transition cursor-pointer'
+          : 'rounded-full px-3 py-1 font-medium text-slate-400 hover:text-white transition cursor-pointer';
+        $('sort-oldest').className = state.sort === 'oldest'
+          ? 'rounded-full px-3 py-1 font-semibold bg-indigo-500/30 text-white transition cursor-pointer'
+          : 'rounded-full px-3 py-1 font-medium text-slate-400 hover:text-white transition cursor-pointer';
+        $('clear-search-btn').classList.toggle('hidden', !state.query);
+        const hasAny = state.source !== 'all' || state.category !== '전체' || Boolean(state.label) || Boolean(state.query) || state.imagesOnly || state.youtubeOnly;
+        $('clear-filters-btn').classList.toggle('hidden', !hasAny);
+      }
+
+      function resetFilters() {
+        state.source = 'all';
+        state.category = '전체';
+        state.label = '';
+        state.query = '';
+        state.imagesOnly = false;
+        state.youtubeOnly = false;
+        state.visibleCount = PAGE_STEP;
+        $('search-input').value = '';
+        updateSourceScope();
+        renderSourceTabs();
+        renderSpotlight();
+        renderAnalytics();
+        renderFilterChips();
+        syncFilterUI();
+        applyFilters();
+      }
+
+      function applyFilters() {
+        const q = state.query.trim().toLowerCase();
+        const list = state.sourceScoped.filter((p) => {
+          if (state.category !== '전체' && p.category !== state.category) return false;
+          if (state.label && !getPostTags(p).includes(state.label)) return false;
+          if (state.imagesOnly && !p.has_images) return false;
+          if (state.youtubeOnly && !p.youtube_id) return false;
+          if (q && !p._search.includes(q) && !p._plain.includes(q)) return false;
+          return true;
+        });
+        list.sort((a, b) => {
+          const cmp = (a.published || '').localeCompare(b.published || '');
+          return state.sort === 'newest' ? -cmp : cmp;
+        });
+        state.filtered = list;
+        renderGrid();
+      }
+
+      function renderGrid() {
+        const total = state.filtered.length;
+        const shown = state.filtered.slice(0, state.visibleCount);
+        const parts = [];
+        if (state.source !== 'all') parts.push(getSourceMeta(state.source).label);
+        if (state.category !== '전체') parts.push(state.category);
+        if (state.label) parts.push('#' + state.label);
+        if (state.youtubeOnly) parts.push('영상 포함');
+        if (state.imagesOnly) parts.push('이미지 포함');
+        if (state.query) parts.push(`"${state.query}"`);
+        $('result-meta').textContent = parts.length
+          ? `${parts.join(' · ')} 조건 결과 ${total}편`
+          : `전체 ${total}편 (최신 동기화 기준)`;
+
+        const isEmpty = total === 0;
+        $('empty-state').classList.toggle('hidden', !isEmpty);
+        if (isEmpty) {
+          const isNaverPending = state.source === 'naver_syugen' && state.sourceScoped.length === 0;
+          $('empty-state-title').textContent = isNaverPending
+            ? '네이버 슈겐 AI 피드 최초 동기화 대기 중'
+            : '조건에 맞는 글이 없습니다';
+          $('empty-state-desc').textContent = isNaverPending
+            ? 'GitHub Actions에서 Sync Unified Hub Feeds를 1회 실행하면 rss.blog.naver.com/syugen.xml 최신 글이 자동으로 채워집니다.'
+            : '검색어나 소스·카테고리·라벨 필터를 초기화해 전체 글을 확인해 보세요.';
+          $('empty-naver-link').classList.toggle('hidden', !isNaverPending);
+        }
+
+        $('posts-grid').innerHTML = shown.map((p) => {
+          const sm = getSourceMeta(p.source);
+          const img = getCardImage(p) || fallbackSvgDataUri(p.title, p.source, p.category);
+          const fallbackImg = fallbackSvgDataUri(p.title, p.source, p.category);
+          const tags = getPostTags(p).slice(0, 3);
+          return `<article class="card-surface overflow-hidden flex flex-col group">
+            <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="relative aspect-[16/10] w-full overflow-hidden text-left cursor-pointer shrink-0 bg-slate-950">
+              <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}" referrerpolicy="no-referrer" loading="lazy" decoding="async"
+                onerror="this.onerror=null;this.src='${fallbackImg}';"
+                class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]">
+              <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050914]/80 via-transparent to-transparent"></div>
+              <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${sm.badgeClass}">${escapeHtml(sm.short)}</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md ${getCategoryBadgeClass(p.category, p.source)}">${escapeHtml(p.category)}</span>
+              </div>
+              <div class="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                ${p.image_count ? `<span class="rounded-md bg-black/70 border border-white/15 px-2 py-0.5 text-[10px] text-cyan-200 mono backdrop-blur-sm">IMG ${p.image_count}</span>` : ''}
+                ${p.youtube_id ? '<span class="rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-bold text-white">▶ 영상</span>' : ''}
+              </div>
+            </button>
+            <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center gap-2 text-[11.5px] text-slate-400 mono mb-2">
+                  <span>${formatDate(p.date)}</span>
+                  <span>·</span>
+                  <span>약 ${p.reading_minutes || 1}분</span>
+                </div>
+                <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="text-left w-full cursor-pointer">
+                  <h3 class="text-[15.5px] font-bold text-white leading-snug clamp-2 group-hover:text-cyan-200 transition">${escapeHtml(p.title)}</h3>
+                </button>
+                <p class="mt-2 text-xs sm:text-[13px] text-slate-400 leading-relaxed clamp-3">${escapeHtml(p.summary)}</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1 overflow-hidden">
+                  ${tags.map((t) => `<span class="rounded bg-white/5 px-1.5 py-0.5 text-[10.5px] text-slate-400 whitespace-nowrap">#${escapeHtml(t)}</span>`).join('')}
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0 text-xs">
+                  <button type="button" data-open-uid="${escapeHtml(p.uid)}" class="font-semibold text-cyan-300 hover:text-white transition cursor-pointer">읽기 →</button>
+                  <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-amber-300 transition">원문 ↗</a>
+                </div>
+              </div>
+            </div>
+          </article>`;
+        }).join('');
+
+        $('posts-grid').querySelectorAll('[data-open-uid]').forEach((el) => {
+          el.addEventListener('click', () => openReaderByUid(el.dataset.openUid));
+        });
+
+        const remaining = total - shown.length;
+        $('load-more-wrap').classList.toggle('hidden', remaining <= 0);
+        if (remaining > 0) {
+          $('load-more-btn').textContent = `더 많은 글 불러오기 (${remaining}편 남음)`;
+        }
+      }
+
+      function clearYouTubeEmbed() {
+        $('reader-yt-embed').innerHTML = '';
+        $('reader-yt-embed').classList.add('hidden');
+        $('reader-yt-toggle-label').textContent = '여기서 영상 재생';
+        state.ytExpanded = false;
+      }
+
+      function toggleYouTubeEmbed() {
+        const p = state.activeList[state.activeIndex];
+        if (!p || !p.youtube_id) return;
+        if (state.ytExpanded) {
+          clearYouTubeEmbed();
+        } else {
+          $('reader-yt-embed').innerHTML = `<iframe class="h-full w-full" src="https://www.youtube-nocookie.com/embed/${escapeHtml(p.youtube_id)}?rel=0" title="${escapeHtml(p.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+          $('reader-yt-embed').classList.remove('hidden');
+          $('reader-yt-toggle-label').textContent = '영상 접기';
+          state.ytExpanded = true;
+        }
+      }
+
+      function openReaderByUid(uidOrId, autoPlayYt = false) {
+        let sourceList = state.filtered;
+        let idx = sourceList.findIndex((p) => p.uid === uidOrId || String(p.id) === String(uidOrId));
+        if (idx === -1) {
+          sourceList = state.allPosts;
+          idx = sourceList.findIndex((p) => p.uid === uidOrId || String(p.id) === String(uidOrId));
+        }
+        if (idx === -1) return;
+
+        const p = sourceList[idx];
+        state.activeList = sourceList;
+        state.activeIndex = idx;
+        clearYouTubeEmbed();
+
+        const sm = getSourceMeta(p.source);
+        $('reader-source').textContent = sm.label;
+        $('reader-source').className = `rounded-full border px-2.5 py-0.5 font-bold ${sm.badgeClass}`;
+        $('reader-category').textContent = p.category;
+        $('reader-category').className = `rounded-full border px-2.5 py-0.5 font-semibold ${getCategoryBadgeClass(p.category, p.source)}`;
+        $('reader-date').textContent = formatDate(p.date);
+        $('reader-reading-time').textContent = `읽기 약 ${p.reading_minutes || 1}분`;
+        $('reader-author').textContent = `작성: ${p.author || sm.label}`;
+        $('reader-title').textContent = p.title;
+        $('reader-inferred-note').classList.toggle('hidden', !p.title_inferred);
+        $('reader-partial-note').classList.toggle('hidden', !p.is_partial_feed);
+        $('reader-partial-link').href = p.url || 'https://blog.naver.com/syugen';
+        $('reader-original-link').href = p.url || '#';
+
+        const tags = getPostTags(p);
+        $('reader-labels').innerHTML = tags.map((lb) =>
+          `<button type="button" data-reader-label="${escapeHtml(lb)}" class="label-chip">#${escapeHtml(lb)}</button>`
+        ).join('');
+        $('reader-labels').querySelectorAll('[data-reader-label]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeReader();
+            state.label = btn.dataset.readerLabel;
+            state.category = '전체';
+            state.visibleCount = PAGE_STEP;
+            syncFilterUI();
+            applyFilters();
+            $('archive').scrollIntoView({ behavior: 'smooth' });
+          });
+        });
+
+        if (p.youtube_id) {
+          $('reader-yt-bar').classList.remove('hidden');
+          $('reader-yt-link').href = p.youtube_url || `https://youtu.be/${p.youtube_id}`;
+          if (autoPlayYt) toggleYouTubeEmbed();
+        } else {
+          $('reader-yt-bar').classList.add('hidden');
+        }
+
+        const contentEl = $('reader-content');
+        contentEl.innerHTML = p.content_html || `<p>${escapeHtml(p.summary)}</p>`;
+        contentEl.querySelectorAll('a').forEach((a) => {
+          a.setAttribute('target', '_blank');
+          a.setAttribute('rel', 'noopener noreferrer');
+        });
+        const imgs = Array.from(contentEl.querySelectorAll('img'));
+        imgs.forEach((img) => img.setAttribute('referrerpolicy', 'no-referrer'));
+        state.lightboxImages = imgs.map((img) => ({
+          src: img.currentSrc || img.getAttribute('src') || '',
+          alt: img.getAttribute('alt') || p.title,
+        }));
+        imgs.forEach((img, i) => {
+          img.addEventListener('click', () => openLightbox(i));
+        });
+
+        const prevPost = idx > 0 ? sourceList[idx - 1] : null;
+        const nextPost = idx < sourceList.length - 1 ? sourceList[idx + 1] : null;
+        $('reader-prev-btn').disabled = !prevPost;
+        $('reader-prev-title').textContent = prevPost ? prevPost.title : '가장 최신 글입니다';
+        $('reader-prev-btn').onclick = prevPost ? () => openReaderByUid(prevPost.uid) : null;
+
+        $('reader-next-btn').disabled = !nextPost;
+        $('reader-next-title').textContent = nextPost ? nextPost.title : '가장 오래된 글입니다';
+        $('reader-next-btn').onclick = nextPost ? () => openReaderByUid(nextPost.uid) : null;
+
+        $('reader-modal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        $('reader-scroll').scrollTop = 0;
+        if (history.replaceState) {
+          history.replaceState(null, '', '#post=' + encodeURIComponent(p.uid));
+        }
+      }
+
+      function closeReader() {
+        clearYouTubeEmbed();
+        $('reader-modal').classList.add('hidden');
+        document.body.style.overflow = '';
+        if (history.replaceState && location.hash.startsWith('#post=')) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+      }
+
+      function openLightbox(index) {
+        if (!state.lightboxImages.length) return;
+        state.lightboxIndex = index;
+        updateLightbox();
+        $('lightbox-modal').classList.remove('hidden');
+      }
+
+      function updateLightbox() {
+        const total = state.lightboxImages.length;
+        const item = state.lightboxImages[state.lightboxIndex];
+        if (!item) return;
+        $('lightbox-img').src = item.src;
+        $('lightbox-img').alt = item.alt;
+        $('lightbox-caption').textContent = item.alt || '';
+        $('lightbox-counter').textContent = `${state.lightboxIndex + 1} / ${total}`;
+        $('lightbox-prev').classList.toggle('hidden', total <= 1);
+        $('lightbox-next').classList.toggle('hidden', total <= 1);
+      }
+
+      function closeLightbox() {
+        $('lightbox-modal').classList.add('hidden');
+      }
+
+      function bindEvents() {
+        window.addEventListener('scroll', () => {
+          const doc = document.documentElement;
+          const max = doc.scrollHeight - doc.clientHeight;
+          $('scroll-progress').style.width = max > 0 ? `${(doc.scrollTop / max) * 100}%` : '0%';
+        }, { passive: true });
+
+        $('status-banner-close').addEventListener('click', () => $('status-banner').classList.add('hidden'));
+        $('search-input').addEventListener('input', (e) => {
+          state.query = e.target.value;
+          state.visibleCount = PAGE_STEP;
+          syncFilterUI();
+          applyFilters();
+        });
+        $('clear-search-btn').addEventListener('click', () => {
+          state.query = '';
+          $('search-input').value = '';
+          syncFilterUI();
+          applyFilters();
+        });
+        $('clear-filters-btn').addEventListener('click', resetFilters);
+        $('empty-reset-btn').addEventListener('click', resetFilters);
+        $('sort-newest').addEventListener('click', () => { state.sort = 'newest'; syncFilterUI(); applyFilters(); });
+        $('sort-oldest').addEventListener('click', () => { state.sort = 'oldest'; syncFilterUI(); applyFilters(); });
+        $('filter-img-only').addEventListener('click', () => { state.imagesOnly = !state.imagesOnly; state.visibleCount = PAGE_STEP; syncFilterUI(); applyFilters(); });
+        $('filter-yt-only').addEventListener('click', () => { state.youtubeOnly = !state.youtubeOnly; state.visibleCount = PAGE_STEP; syncFilterUI(); applyFilters(); });
+        $('load-more-btn').addEventListener('click', () => { state.visibleCount += PAGE_STEP; renderGrid(); });
+        $('focus-search-btn').addEventListener('click', () => {
+          $('archive').scrollIntoView({ behavior: 'smooth' });
+          setTimeout(() => $('search-input').focus(), 220);
+        });
+
+        $('reader-close-btn').addEventListener('click', closeReader);
+        $('reader-backdrop').addEventListener('click', closeReader);
+        $('reader-yt-toggle').addEventListener('click', toggleYouTubeEmbed);
+        $('font-dec').addEventListener('click', () => { state.fontSize = Math.max(14, state.fontSize - 1); applyFontSize(); });
+        $('font-reset').addEventListener('click', () => { state.fontSize = 16.5; applyFontSize(); });
+        $('font-inc').addEventListener('click', () => { state.fontSize = Math.min(22, state.fontSize + 1); applyFontSize(); });
+        $('reader-share-btn').addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(location.href);
+            showToast('허브 글 링크를 복사했습니다.');
+          } catch (e) {
+            showToast('주소창의 링크를 복사해 주세요.');
+          }
+        });
+
+        $('lightbox-close').addEventListener('click', closeLightbox);
+        $('lightbox-modal').addEventListener('click', (e) => {
+          if (e.target === $('lightbox-modal')) closeLightbox();
+        });
+        $('lightbox-prev').addEventListener('click', () => {
+          state.lightboxIndex = (state.lightboxIndex - 1 + state.lightboxImages.length) % state.lightboxImages.length;
+          updateLightbox();
+        });
+        $('lightbox-next').addEventListener('click', () => {
+          state.lightboxIndex = (state.lightboxIndex + 1) % state.lightboxImages.length;
+          updateLightbox();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+          if (e.key === '/' && !inInput && $('reader-modal').classList.contains('hidden')) {
+            e.preventDefault();
+            $('archive').scrollIntoView({ behavior: 'smooth' });
+            setTimeout(() => $('search-input').focus(), 180);
+          } else if (e.key === 'Escape') {
+            if (!$('lightbox-modal').classList.contains('hidden')) closeLightbox();
+            else if (!$('reader-modal').classList.contains('hidden')) closeReader();
+          } else if (!$('lightbox-modal').classList.contains('hidden')) {
+            if (e.key === 'ArrowLeft' && state.lightboxImages.length > 1) {
+              state.lightboxIndex = (state.lightboxIndex - 1 + state.lightboxImages.length) % state.lightboxImages.length;
+              updateLightbox();
+            } else if (e.key === 'ArrowRight' && state.lightboxImages.length > 1) {
+              state.lightboxIndex = (state.lightboxIndex + 1) % state.lightboxImages.length;
+              updateLightbox();
+            }
+          } else if (!$('reader-modal').classList.contains('hidden') && !inInput) {
+            if (e.key === 'ArrowLeft' && state.activeIndex > 0) {
+              openReaderByUid(state.activeList[state.activeIndex - 1].uid);
+            } else if (e.key === 'ArrowRight' && state.activeIndex < state.activeList.length - 1) {
+              openReaderByUid(state.activeList[state.activeIndex + 1].uid);
+            }
+          }
+        });
+      }
+
+      function hydrate(payload, isLocalFallback) {
+        state.data = payload;
+        state.allPosts = (payload.posts || []).map((p) => {
+          const uid = p.uid || `${p.source || 'frameai'}:${p.id}`;
+          const tags = [...(p.labels || []), ...(p.tags || [])];
+          return {
+            ...p,
+            uid,
+            _plain: (p.content_html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').toLowerCase(),
+            _search: [p.title, p.summary, p.category, p.source_name, ...tags].join(' ').toLowerCase(),
+          };
+        });
+
+        if (isLocalFallback) {
+          $('status-banner').classList.remove('hidden');
+          $('status-banner-text').textContent = `로컬 파일 미리보기(file://) 환경으로 내장된 초기 스냅샷 ${state.allPosts.length}편을 표시 중입니다. GitHub Pages/Cloudflare Pages 배포 후 첫 동기화를 실행하면 3개 블로그 전체 글이 자동 로드됩니다.`;
+        } else if (payload.meta && payload.meta.is_seed_snapshot) {
+          $('status-banner').classList.remove('hidden');
+          $('status-banner-text').textContent = `초기 시드 스냅샷(${state.allPosts.length}편)이 표시 중입니다. GitHub Actions에서 Sync Unified Hub Feeds를 1회 실행하면 프레임AI·마켓펄스 전체 글과 네이버 슈겐 AI 피드가 자동 반영됩니다.`;
+        }
+
+        applyFontSize();
+        updateSourceScope();
+        renderSourceTabs();
+        renderKPIs();
+        renderTicker();
+        renderSpotlight();
+        renderAnalytics();
+        renderFilterChips();
+        syncFilterUI();
+        applyFilters();
+
+        if (location.hash.startsWith('#post=')) {
+          const target = decodeURIComponent(location.hash.slice(6));
+          if (target) openReaderByUid(target);
+        }
+      }
+
+      async function boot() {
+        bindEvents();
+        try {
+          const res = await fetch('./posts.json', { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const payload = await res.json();
+          if (!payload || !Array.isArray(payload.posts)) throw new Error('Invalid posts.json');
+          hydrate(payload, false);
+        } catch (err) {
+          const raw = $('fallback-data')?.textContent || '{}';
+          const fallback = JSON.parse(raw);
+          hydrate(fallback, true);
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
