@@ -1,0 +1,47 @@
+name: Sync Unified Hub Feeds
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Sync 3 blog feeds (FrameAI, MarketPulse, Naver Syugen AI)
+        run: python scripts/sync_unified_feeds.py --output posts.json
+
+      - name: Commit updated posts.json if changed
+        run: |
+          if git diff --quiet posts.json; then
+            echo "No changes in posts.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posts.json
+          git commit -m "chore(sync): update unified 3-blog feed snapshot"
+          git push
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy Pages
+        uses: actions/deploy-pages@v4
